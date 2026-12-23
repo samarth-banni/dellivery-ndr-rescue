@@ -7,7 +7,10 @@ const environment = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   POLL_ENABLED: z.enum(["true", "false"]).default("false"),
   POLL_INTERVAL_MS: z.coerce.number().int().min(60000).default(300000),
-  ENABLE_EVAL_HOOKS: z.enum(["true", "false"]).default("false")
+  ENABLE_EVAL_HOOKS: z.enum(["true", "false"]).default("false"),
+  TELEGRAM_BOT_TOKEN: z.string().default(""),
+  TELEGRAM_BOT_USERNAME: z.string().default(""),
+  TELEGRAM_WEBHOOK_SECRET: z.string().default("")
 });
 
 export const config = environment.parse(process.env);

@@ -13,6 +13,7 @@
     "test:agent-live": "node --env-file-if-exists=.env src/agent/live-check.ts",
     "test:write-recovery": "node --env-file-if-exists=.env src/agent/writeback-check.ts",
     "test:handoff": "node --env-file-if-exists=.env src/agent/handoff-check.ts",
+    "test:telegram": "node --env-file-if-exists=.env src/telegram/check.ts",
     "test:ops": "node --env-file-if-exists=.env src/ops/check.ts",
     "eval": "node src/agent/evaluate.ts",
     "test": "node --test",

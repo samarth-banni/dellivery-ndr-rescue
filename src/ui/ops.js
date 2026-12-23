@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const state = { view: "shipments", offset: 0, limit: 25, selected: null, tab: "chat", total: 0, request: 0 };
+const state = { view: "shipments", offset: 0, limit: 25, selected: null, tab: "chat", total: 0, request: 0, telegramEnabled: false };
 const labels = { en: "English", hi: "Hindi", hinglish: "Hinglish", ta: "Tamil" };
 const pretty = value => String(value ?? "—").toLowerCase().replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase());
 const date = value => value ? new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value)) : "—";
@@ -111,6 +111,7 @@ async function detail() {
   $("detail-title").textContent = data.awb || selected.awb || "Conversation";
   $("detail-meta").textContent = [data.brand, pretty(data.state), labels[data.language] || data.language].filter(Boolean).join(" · ");
   $("open-chat").href = "/chat/" + selected.id;
+  $("telegram-link").hidden = !state.telegramEnabled || !["collecting", "confirming", "human"].includes(data.state);
   $("takeover").textContent = data.human_takeover ? "Resume automation" : "Take over";
   $("takeover").disabled = ["resolved","closed","opted_out","write_pending"].includes(data.state);
   $("human-form").hidden = !data.human_takeover;
@@ -189,11 +190,24 @@ $("resolve-support").onclick = async () => {
     closeDetail(); await queue(); notify("Order issue resolved");
   } catch { notify("Could not resolve issue"); }
 };
+$("telegram-link").onclick = async () => {
+  if (!state.selected) return;
+  try {
+    const result = await api("/api/ops/conversations/" + state.selected.id + "/telegram-link", { method: "POST" });
+    try {
+      await navigator.clipboard.writeText(result.url);
+      notify("Telegram link copied. Share it with the customer; it expires in 30 minutes.");
+    } catch {
+      window.prompt("Copy this secure Telegram backup link:", result.url);
+    }
+  } catch { notify("Telegram backup is unavailable or the conversation has ended"); }
+};
 async function refresh() {
   try { await Promise.all([metrics(), queue(), detail()]); }
   catch { notify("Could not refresh workspace"); }
 }
 $("refresh").onclick = refresh;
 options().catch(() => notify("Could not load filters"));
+api("/api/telegram/status").then(result => { state.telegramEnabled = result.enabled; if (state.selected) detail().catch(() => {}); }).catch(() => {});
 refresh();
 setInterval(refresh, 15000);

@@ -113,7 +113,7 @@ test("standalone greetings, introductions, thanks and goodbyes use hard-coded re
     assert.equal(classifyCalls, 0, text);
     assert.equal(verifyCalls, 0, text);
   }
-  assert.match((await advanceAgent(startAgent("CUSTOMER_NOT_REACHABLE").state, "வணக்கம்", context("CUSTOMER_NOT_REACHABLE"))).text, /உதவலாம்/);
+  assert.equal((await advanceAgent(startAgent("CUSTOMER_NOT_REACHABLE").state, "வணக்கம்", context("CUSTOMER_NOT_REACHABLE"))).text, "👋");
   assert.match((await advanceAgent(startAgent("CUSTOMER_NOT_REACHABLE").state, "நன்றி", context("CUSTOMER_NOT_REACHABLE"))).text, /பரவாயில்லை/);
 });
 

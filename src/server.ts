@@ -7,7 +7,11 @@ import { refreshShipmentObservations } from "./ops/observations.ts";
 
 const tms = config.TMS_API_KEY ? new TmsClient(config.TMS_BASE_URL, config.TMS_API_KEY) : null;
 const { app, startSync, finishSync, recoverWrites } = createApp(pool, tms, {
-  evalEnabled: config.ENABLE_EVAL_HOOKS === "true", tmsBase: config.TMS_BASE_URL, tmsKey: config.TMS_API_KEY
+  evalEnabled: config.ENABLE_EVAL_HOOKS === "true", tmsBase: config.TMS_BASE_URL, tmsKey: config.TMS_API_KEY,
+  telegram: config.TELEGRAM_BOT_TOKEN && config.TELEGRAM_BOT_USERNAME && config.TELEGRAM_WEBHOOK_SECRET ? {
+    token: config.TELEGRAM_BOT_TOKEN, username: config.TELEGRAM_BOT_USERNAME,
+    webhookSecret: config.TELEGRAM_WEBHOOK_SECRET
+  } : undefined
 });
 let timer: NodeJS.Timeout | undefined;
 let reminderRun: Promise<unknown> | null = null;

@@ -13,6 +13,7 @@ test("health reports migration readiness", async () => {
     const response = await app.inject({ method: "GET", url: "/health" });
     assert.equal(response.statusCode, 200);
     assert.equal(response.json().database, "up");
+    assert.equal((await app.inject({ method: "GET", url: "/api/telegram/status" })).json().enabled, false);
   } finally {
     await app.close();
   }

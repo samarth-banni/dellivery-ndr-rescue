@@ -34,11 +34,23 @@ To create a new sandbox tenant, use `POST https://d2fx6o52qv8n2b.cloudfront.net/
 - `/ops` filters shipment conversations and shows contact, resolution, TMS-observed rescue and median resolution metrics.
 - Shipment details show conversation and timeline. Operators can take over, reply, and resume automation.
 - `/chat/{conversation-id}` is the customer chat view.
+- Optional Telegram backup is enabled by setting `TELEGRAM_BOT_TOKEN`,
+  `TELEGRAM_BOT_USERNAME` and `TELEGRAM_WEBHOOK_SECRET`. When enabled, operators
+  can copy a 30-minute, single-use link from a conversation. The customer must
+  open it and message the bot; their Telegram chat is routed through the same
+  agent, database timeline and TMS write path as browser chat.
 - `GET /api/handoffs?status=open` lists the bonus order-support log.
 - `GET /api/handoffs/{id}` returns its conversation.
 - `POST /api/handoffs/{id}/resolve` marks the issue resolved.
 - `GET /api/ndrs/{id}/timeline` returns shipment events.
 - Evaluation hooks are gated by `ENABLE_EVAL_HOOKS=true`.
+
+To enable Telegram after deploying to a public HTTPS host, create a bot with
+Telegram's BotFather, set all three `TELEGRAM_*` variables, then register
+`https://<your-host>/api/telegram/webhook` with Telegram's `setWebhook` method
+and pass the same `TELEGRAM_WEBHOOK_SECRET` as `secret_token`. The ops drawer
+will then show **Copy Telegram backup link** for active conversations. Links
+expire after 30 minutes and require the customer to open the bot themselves.
 
 Gemini may rephrase an approved customer reply. It cannot choose shipment
 actions or write to the TMS. It returns three wording candidates; the agent
@@ -74,6 +86,8 @@ approved deterministic reply.
 - `pnpm.cmd test` runs automated tests.
 - `pnpm.cmd run test:ops` exercises Ops filters, takeover, human reply, timeline and metrics with synthetic PostgreSQL data.
 - `pnpm.cmd run test:handoff` checks order logging and STOP cancellation.
+- `pnpm.cmd run test:telegram` checks secure Telegram linking, webhook validation,
+  update deduplication and reply-delivery retry behavior with a mocked bot API.
 - `pnpm.cmd run test:write-recovery` exercises concurrent durable-write recovery with a simulated TMS.
 - `pnpm.cmd run eval` replays the 300-conversation pilot pack locally.
 - With `ENABLE_EVAL_HOOKS=true`, `pnpm.cmd run test:agent-live` checks TMS write workflows and reminders with an isolated tenant.
@@ -99,4 +113,6 @@ not configured.
 The 300-conversation replay currently matches 300/300, but it measures the
 supplied development set rather than unseen customer performance. The chat is
 a browser pilot channel. A public deployment still needs its production
-channel, access plan, database and TMS configuration.
+channel, access plan, database and TMS configuration. Telegram backup is
+implemented but remains disabled until bot credentials are configured; it also
+requires a public HTTPS webhook and operator access control before deployment.

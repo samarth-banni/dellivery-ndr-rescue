@@ -8,14 +8,19 @@ import { registerHandoffRoutes } from "./agent/handoffs.ts";
 import { z } from "zod";
 import { registerOpsRoutes } from "./ops/routes.ts";
 import { registerUiRoutes } from "./ui/routes.ts";
+import { registerTelegramRoutes, type TelegramConfig } from "./telegram/routes.ts";
 
-export function createApp(pool: Pool, tms: TmsClient | null, options?: { evalEnabled: boolean; tmsBase: string; tmsKey?: string }) {
+export function createApp(pool: Pool, tms: TmsClient | null, options?: {
+  evalEnabled: boolean; tmsBase: string; tmsKey?: string; telegram?: TelegramConfig; telegramFetcher?: typeof fetch
+}) {
   const app = Fastify({ logger: false });
   const conversations = new ConversationService(pool, tms ?? undefined);
   registerHandoffRoutes(app, pool);
   registerOpsRoutes(app, pool);
   registerUiRoutes(app);
   if (options?.evalEnabled) registerEvalRoutes(app, pool, options.tmsBase);
+  app.get("/api/telegram/status", async () => ({ enabled: Boolean(options?.telegram) }));
+  if (options?.telegram) registerTelegramRoutes(app, pool, conversations, options.telegram, options.telegramFetcher);
   let syncing: Promise<unknown> | null = null;
   function startSync() {
     if (!tms) throw new Error("TMS key is not configured");

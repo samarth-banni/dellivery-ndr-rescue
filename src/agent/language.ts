@@ -96,6 +96,7 @@ export function preferredLanguage(value?: string | null): Language {
 
 const messages = {
   en: {
+    welcome: "Hi! ",
     unreachable: "We couldn’t complete your delivery. Which day and slot works for you: morning, afternoon or evening?",
     future: "When would you like us to re-attempt delivery? Please choose a day and morning, afternoon or evening.",
     address: "Please share the house or flat number, street, landmark, city and six-digit pincode.",
@@ -120,6 +121,7 @@ const messages = {
     reminder: "Just checking whether you still need help with your delivery. Please reply when convenient."
   },
   hinglish: {
+    welcome: "Namaste! ",
     unreachable: "Aapki delivery complete nahi ho paayi. Kis din aur kis slot mein aayein, subah, dopahar ya shaam?",
     future: "Delivery kis din chahiye? Subah, dopahar ya shaam ka slot bata dein.",
     address: "House ya flat number, street, landmark, city aur 6 digit pincode bhej dein.",
@@ -144,6 +146,7 @@ const messages = {
     reminder: "Delivery ke liye madad chahiye toh jab convenient ho reply kar dein."
   },
   hi: {
+    welcome: "नमस्ते! ",
     unreachable: "आपकी डिलीवरी पूरी नहीं हो सकी। किस दिन और किस समय आएँ, सुबह, दोपहर या शाम?",
     future: "डिलीवरी किस दिन चाहिए? सुबह, दोपहर या शाम का समय बताइए।",
     address: "कृपया घर या फ्लैट नंबर, गली, पहचान की जगह, शहर और छह अंकों का पिनकोड बताइए।",
@@ -168,6 +171,7 @@ const messages = {
     reminder: "डिलीवरी में मदद चाहिए तो सुविधानुसार जवाब दीजिए।"
   },
   ta: {
+    welcome: "வணக்கம்! ",
     unreachable: "உங்கள் டெலிவரியை முடிக்க முடியவில்லை. எந்த நாள், காலை, மதியம் அல்லது மாலை நேரம் உங்களுக்கு வசதியாக இருக்கும்?",
     future: "எந்த நாள் டெலிவரி வேண்டும்? காலை, மதியம் அல்லது மாலை நேரத்தைக் கூறுங்கள்.",
     address: "வீட்டு எண், தெரு, அருகிலுள்ள அடையாளம், நகரம் மற்றும் ஆறு இலக்க பின்கோடு சொல்லுங்கள்.",

@@ -120,6 +120,9 @@ tbody tr:hover { background: #f0f9f6 }
 .chat-window { flex: 1; overflow: auto; padding: 15px clamp(14px,5vw,42px); background-color: #e9f1e9; background-image: radial-gradient(#c9d9ce 1px,transparent 1px); background-size: 18px 18px }
 .chat-day { background: #f8fcf8; color: #63776d; border-radius: 20px; font-size: 10px; font-weight: 750; letter-spacing: 1px; padding: 5px 10px; width: fit-content; margin: 0 auto 15px }
 .chat-window .bubble { max-width: min(80%,520px) }
+.typing-bubble { width: 64px; min-height: 36px; display: flex; align-items: center; justify-content: center; gap: 5px }
+.typing-dot { width: 7px; height: 7px; border-radius: 50%; background: #7b9290; animation: typing-pulse 1.05s infinite ease-in-out; animation-delay: calc(var(--dot-index) * .16s) }
+@keyframes typing-pulse { 0%, 60%, 100% { transform: translateY(0); opacity: .5 } 30% { transform: translateY(-4px); opacity: 1 } }
 .chat-compose { padding: 12px 15px; align-items: center }
 .chat-compose input { border-radius: 22px; min-height: 42px; padding: 0 15px }
 .send-button { width: 42px; height: 42px; border-radius: 50%; font-size: 17px }

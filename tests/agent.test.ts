@@ -89,6 +89,7 @@ test("unrelated weather questions do not leave a delivery date behind", async ()
 });
 
 test("greetings and customer introductions keep the COD delivery flow active", async () => {
+  assert.match(startAgent("COD_NOT_READY").text, /^Hi!/);
   for (const text of ["hi", "hello", "I am Samarth", "I'm Samarth", "This is Samarth"]) {
     const result = await advanceAgent(startAgent("COD_NOT_READY").state, text, context("COD_NOT_READY"));
     assert.equal(result.state.phase, "collecting", text);

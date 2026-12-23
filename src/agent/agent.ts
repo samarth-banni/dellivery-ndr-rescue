@@ -12,7 +12,7 @@ export function startAgent(reason: string, preferred?: string | null) {
     reason === "FUTURE_DELIVERY_REQUESTED" ? "future" :
     reason === "CUSTOMER_REFUSED" ? "refused" :
     reason === "COD_NOT_READY" ? "cod" : "unreachable";
-  return { state: { language, phase: "collecting" } as AgentState, text: say(language, key) };
+  return { state: { language, phase: "collecting" } as AgentState, text: say(language, "welcome") + say(language, key) };
 }
 
 function promptForReason(reason: string): "address" | "future" | "refused" | "cod" | "unreachable" {
@@ -50,7 +50,7 @@ export async function advanceAgent(previous: AgentState, text: string, context: 
   // question for this NDR reason instead of recording an unrecognized handoff.
   const greetingOrIntro = /^(?:(?:hi|hello|hey|vanakkam|नमस्ते|வணக்கம்)[.! ,।]*|(?:hi|hello|hey)?\s*(?:i am|i'm|this is|my name is)\s+[\p{L}][\p{L}'’-]{0,30}[.! ,।]*|(?:my name is|mera naam|என் பெயர்)\s+[\p{L}][\p{L}'’-]{0,30}[.! ,।]*)$/iu;
   if (greetingOrIntro.test(text.trim())) {
-    return reply(say(language, promptForReason(context.reason)));
+    return reply(say(language, "welcome") + say(language, promptForReason(context.reason)));
   }
   if (isOffTopic(text)) {
     state = { language, phase: "collecting", outcome: "redirect" };

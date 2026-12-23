@@ -18,6 +18,19 @@ function bubble(message) {
   const stamp = document.createElement("small"); stamp.textContent = time(message.created_at);
   box.append(body, stamp); return box;
 }
+function typingBubble() {
+  const box = document.createElement("div");
+  box.className = "bubble agent typing-bubble";
+  box.setAttribute("role", "status");
+  box.setAttribute("aria-label", "Dellivery Assist is typing");
+  for (let i = 0; i < 3; i += 1) {
+    const dot = document.createElement("i");
+    dot.className = "typing-dot";
+    dot.style.setProperty("--dot-index", i);
+    box.append(dot);
+  }
+  return box;
+}
 async function load() {
   const response = await fetch(conversationApi + encodeURIComponent(id));
   if (!response.ok) throw new Error("Conversation unavailable");
@@ -41,14 +54,25 @@ form.onsubmit = async event => {
   const text = input.value.trim();
   if (!text || sending) return;
   sending = true; form.querySelector("button").disabled = true;
-  status.textContent = "Processing message…";
+  const draft = text;
+  input.value = "";
+  const atBottom = windowEl.scrollHeight - windowEl.scrollTop - windowEl.clientHeight < 80;
+  messages.append(bubble({ role: "customer", text, created_at: new Date().toISOString() }));
+  const typing = typingBubble();
+  messages.append(typing);
+  status.textContent = "Dellivery is typing…";
+  if (atBottom) windowEl.scrollTop = windowEl.scrollHeight;
   try {
     const response = await fetch(conversationApi + encodeURIComponent(id) + "/messages", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text })
     });
     if (!response.ok) throw new Error("Could not send");
-    input.value = ""; await load();
-  } catch { status.textContent = "Message could not be sent. Please try again."; }
+    typing.remove(); await load();
+  } catch {
+    typing.remove();
+    input.value = draft;
+    status.textContent = "Message could not be sent. Please try again.";
+  }
   finally { sending = false; form.querySelector("button").disabled = input.disabled; input.focus(); }
 };
 load().catch(() => { status.textContent = "Conversation unavailable"; input.disabled = true; form.querySelector("button").disabled = true; });

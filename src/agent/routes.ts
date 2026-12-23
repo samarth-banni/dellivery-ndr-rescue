@@ -19,6 +19,15 @@ export function registerEvalRoutes(app: FastifyInstance, pool: Pool, base: strin
       return reply.code(502).send({ error: "Unable to start conversation" });
     }
   });
+  app.get("/api/eval/conversations/:id", async (request, reply) => {
+    const params = idParam.safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: "Invalid request" });
+    const row = await pool.query(`SELECT c.id,c.ndr_id,c.state,c.language,c.human_takeover,n.awb,n.brand
+      FROM conversations c JOIN ndr_events n ON n.ndr_id=c.ndr_id WHERE c.id=$1 AND c.origin='eval'`, [params.data.id]);
+    if (!row.rowCount) return reply.code(404).send({ error: "Conversation not found" });
+    const messages = await pool.query("SELECT role,text,created_at FROM messages WHERE conversation_id=$1 ORDER BY id", [params.data.id]);
+    return { ...row.rows[0], messages: messages.rows };
+  });
   app.post("/api/eval/conversations/:id/messages", async (request, reply) => {
     const params = idParam.safeParse(request.params);
     const body = messageBody.safeParse(request.body);

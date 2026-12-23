@@ -1,4 +1,6 @@
 const id = decodeURIComponent(location.pathname.split("/").pop());
+const evalMode = new URLSearchParams(location.search).get("eval") === "1";
+const conversationApi = evalMode ? "/api/eval/conversations/" : "/api/conversations/";
 const form = document.getElementById("chat-form");
 const input = document.getElementById("chat-input");
 const messages = document.getElementById("chat-messages");
@@ -17,7 +19,7 @@ function bubble(message) {
   box.append(body, stamp); return box;
 }
 async function load() {
-  const response = await fetch("/api/conversations/" + encodeURIComponent(id));
+  const response = await fetch(conversationApi + encodeURIComponent(id));
   if (!response.ok) throw new Error("Conversation unavailable");
   const data = await response.json();
   const signature = JSON.stringify(data.messages);
@@ -41,7 +43,7 @@ form.onsubmit = async event => {
   sending = true; form.querySelector("button").disabled = true;
   status.textContent = "Processing message…";
   try {
-    const response = await fetch("/api/conversations/" + encodeURIComponent(id) + "/messages", {
+    const response = await fetch(conversationApi + encodeURIComponent(id) + "/messages", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text })
     });
     if (!response.ok) throw new Error("Could not send");

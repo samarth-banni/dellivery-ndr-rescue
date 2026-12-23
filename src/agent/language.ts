@@ -4,6 +4,7 @@ import type { Language, Slot } from "./types.ts";
 // distinctive marker, so ordinary English and Hinglish remain stable.
 const tamilDistinctive = new Set([
   "enakku", "yenakku", "ungalku", "ungalukku", "ungal", "indha", "intha",
+  "vanakkam", "nandri",
   "naalai", "naalaikku", "naalaiku", "nalai", "maalai", "kaalai",
   "madhiyaanam", "madhiyam", "veetla", "veetuku", "veettukku", "veetil",
   "vendaam", "vendam", "vendum", "venum", "thiruppi", "tiruppi",
@@ -58,13 +59,13 @@ export function detectLanguage(text: string, previous: Language): Language {
   if (/[\u0B80-\u0BFF]/u.test(text)) return "ta";
   if (/[\u0900-\u097F]/u.test(text)) return "hi";
   if (isRomanTamil(text)) return "ta";
-  if (/\b(haan|han|kal|parso|subah|dopahar|shaam|chahiye|nahi|nahin|galat|bhej|wapas|karo|karna|paas|sahi|lunga|lunga|batao|mujhe|ghar|mera|maine|bekaar)\b/i.test(text)) return "hinglish";
+  if (/\b(haan|han|kal|parso|subah|dopahar|shaam|chahiye|nahi|nahin|galat|bhej|wapas|karo|karna|paas|sahi|lunga|lunga|batao|mujhe|ghar|mera|maine|bekaar|shukriya|dhanyavaad|namaste)\b/i.test(text)) return "hinglish";
   if (/^(stop|yes|no|ok|okay|correct)[.! ,]*$/i.test(text)) return previous;
   if (/[a-z]/i.test(text)) return "en";
   return previous;
 }
 
-const romanHindi = new Set("haan han kal parso subah dopahar shaam chahiye nahi nahin galat bhej wapas karo karna paas sahi lunga batao mujhe ghar mera maine wala wali dusri gali mein gaya tha hai hoon sakta bhejna".split(" "));
+const romanHindi = new Set("haan han kal parso subah dopahar shaam chahiye nahi nahin galat bhej wapas karo karna paas sahi lunga batao mujhe ghar mera maine wala wali dusri gali mein gaya tha hai hoon sakta bhejna shukriya dhanyavaad namaste".split(" "));
 const englishSignals = new Set("the a an i my me we you it is are can could would please help delivery deliver tomorrow today morning afternoon evening address order payment cash online link return parcel send time home office want need not".split(" "));
 
 // Route uncertain Latin-script messages to Gemini. Short acknowledgements
@@ -96,7 +97,9 @@ export function preferredLanguage(value?: string | null): Language {
 
 const messages = {
   en: {
-    welcome: "Hi! ",
+    greeting: "Hi! How can I help you with this delivery?",
+    thanks: "You’re welcome! Let me know if you still need help with the delivery.",
+    goodbye: "Goodbye! If you still need help with the delivery, reply here.",
     unreachable: "We couldn’t complete your delivery. Which day and slot works for you: morning, afternoon or evening?",
     future: "When would you like us to re-attempt delivery? Please choose a day and morning, afternoon or evening.",
     address: "Please share the house or flat number, street, landmark, city and six-digit pincode.",
@@ -121,7 +124,9 @@ const messages = {
     reminder: "Just checking whether you still need help with your delivery. Please reply when convenient."
   },
   hinglish: {
-    welcome: "Namaste! ",
+    greeting: "Hi! Is delivery mein main aapki kaise madad kar sakta hoon?",
+    thanks: "Koi baat nahi! Delivery ke liye aur madad chahiye toh bata dein.",
+    goodbye: "Theek hai, bye! Delivery ke liye madad chahiye toh yahin message karein.",
     unreachable: "Aapki delivery complete nahi ho paayi. Kis din aur kis slot mein aayein, subah, dopahar ya shaam?",
     future: "Delivery kis din chahiye? Subah, dopahar ya shaam ka slot bata dein.",
     address: "House ya flat number, street, landmark, city aur 6 digit pincode bhej dein.",
@@ -146,7 +151,9 @@ const messages = {
     reminder: "Delivery ke liye madad chahiye toh jab convenient ho reply kar dein."
   },
   hi: {
-    welcome: "नमस्ते! ",
+    greeting: "नमस्ते! इस डिलीवरी में मैं आपकी कैसे मदद कर सकता हूँ?",
+    thanks: "कोई बात नहीं! डिलीवरी में और मदद चाहिए तो बताइए।",
+    goodbye: "ठीक है, नमस्ते! डिलीवरी में मदद चाहिए तो यहाँ संदेश भेजें।",
     unreachable: "आपकी डिलीवरी पूरी नहीं हो सकी। किस दिन और किस समय आएँ, सुबह, दोपहर या शाम?",
     future: "डिलीवरी किस दिन चाहिए? सुबह, दोपहर या शाम का समय बताइए।",
     address: "कृपया घर या फ्लैट नंबर, गली, पहचान की जगह, शहर और छह अंकों का पिनकोड बताइए।",
@@ -171,7 +178,9 @@ const messages = {
     reminder: "डिलीवरी में मदद चाहिए तो सुविधानुसार जवाब दीजिए।"
   },
   ta: {
-    welcome: "வணக்கம்! ",
+    greeting: "வணக்கம்! இந்த டெலிவரிக்கு நான் எப்படி உதவலாம்?",
+    thanks: "பரவாயில்லை! டெலிவரிக்கு மேலும் உதவி தேவைப்பட்டால் சொல்லுங்கள்.",
+    goodbye: "சரி, வணக்கம்! டெலிவரிக்கு உதவி தேவைப்பட்டால் இங்கே செய்தி அனுப்புங்கள்.",
     unreachable: "உங்கள் டெலிவரியை முடிக்க முடியவில்லை. எந்த நாள், காலை, மதியம் அல்லது மாலை நேரம் உங்களுக்கு வசதியாக இருக்கும்?",
     future: "எந்த நாள் டெலிவரி வேண்டும்? காலை, மதியம் அல்லது மாலை நேரத்தைக் கூறுங்கள்.",
     address: "வீட்டு எண், தெரு, அருகிலுள்ள அடையாளம், நகரம் மற்றும் ஆறு இலக்க பின்கோடு சொல்லுங்கள்.",

@@ -41,8 +41,11 @@ To create a new sandbox tenant, use `POST https://d2fx6o52qv8n2b.cloudfront.net/
 - Evaluation hooks are gated by `ENABLE_EVAL_HOOKS=true`.
 
 Gemini may rephrase an approved customer reply. It cannot choose shipment
-actions or write to the TMS. Delivery actions remain behind deterministic
-validation and customer confirmation.
+actions or write to the TMS. It returns three wording candidates; the agent
+ranks candidates against the approved reply and rejects added claims or unsafe
+content. If none pass, the approved deterministic reply is used. Greetings,
+thanks and goodbyes use hard-coded localized replies. The initial message is
+based on the TMS failure reason and does not guess a greeting language.
 
 See [Day 3](docs/day-3.md) for durable writes and
 [Day 4](docs/day-4.md) for chat and Ops metrics.

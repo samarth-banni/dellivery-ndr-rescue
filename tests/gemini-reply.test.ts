@@ -6,18 +6,18 @@ test("Gemini ranks three reply candidates and returns the strongest safe wording
   let request = "";
   const reply = createGeminiReply({ enabled: true, key: "test", fetcher: async (_url, init) => {
     request = String(init?.body);
-    return new Response(JSON.stringify({ candidates: [
-      { content: { parts: [{ text: "Please share a convenient delivery time." }] } },
-      { content: { parts: [{ text: "Please tell me a convenient time." }] } },
-      { content: { parts: [{ text: "We guarantee delivery tomorrow at 9." }] } }
-    ] }));
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ candidates: [
+      "Please share a convenient delivery time.",
+      "Please tell me a convenient time.",
+      "We guarantee delivery tomorrow at 9."
+    ] }) }] } }] }));
   } })!;
   const result = await reply("Please tell us a convenient time for delivery.", "en", [
     { role: "user", text: "please ? tomorrow" }
   ]);
   assert.equal(result, "Please tell me a convenient time.");
   assert.match(request, /please \? tomorrow/);
-  assert.equal(JSON.parse(request).generationConfig.candidateCount, 3);
+  assert.equal(JSON.parse(request).generationConfig.responseMimeType, "application/json");
 });
 
 test("Gemini reply falls back on PII-bearing details and unsafe model output", async () => {
@@ -33,11 +33,11 @@ test("Gemini reply falls back on PII-bearing details and unsafe model output", a
 
 test("ranked candidates without enough approved meaning fall back to the fixed reply", async () => {
   const reply = createGeminiReply({ enabled: true, key: "test", fetcher: async () => new Response(JSON.stringify({
-    candidates: [
-      { content: { parts: [{ text: "Here is a poem about your delivery." }] } },
-      { content: { parts: [{ text: "Your package arrives tomorrow." }] } },
-      { content: { parts: [{ text: "Please share a convenient delivery time and address." }] } }
-    ]
+    candidates: [{ content: { parts: [{ text: JSON.stringify({ candidates: [
+      "Here is a poem about your delivery.",
+      "Your package arrives tomorrow.",
+      "Please share a convenient delivery time and address."
+    ] }) }] } }]
   })) })!;
   const approved = "Please share a convenient delivery time.";
   assert.equal(await reply(approved, "en"), approved);

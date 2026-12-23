@@ -16,7 +16,7 @@ export type AgentState = {
   partial?: { date?: string; slot?: Slot; line1?: string; landmark?: string; pincode?: string; city?: string };
   outcome?: Outcome;
 };
-export type TurnResult = { state: AgentState; text: string; action?: Action; handoff?: SupportCategory };
+export type TurnResult = { state: AgentState; text: string; action?: Action; handoff?: SupportCategory; skipRewrite?: boolean };
 export type AgentContext = {
   reason: string;
   city: string;

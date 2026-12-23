@@ -190,7 +190,7 @@ export class ConversationService {
           reply = finished.text;
         }
       }
-      reply = await this.rewriteReply(db, id, reply, next.language);
+      if (!result.skipRewrite) reply = await this.rewriteReply(db, id, reply, next.language);
       await persistState(db, id, next);
       await message(db, id, "agent", reply);
       if (reply) await timeline(db, row.ndr_id, "agent_message", { conversation_id: id });

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { advanceAgent, finishAction, startAgent } from "../src/agent/agent.ts";
 import { allowedDate, istDate } from "../src/agent/extract.ts";
+import { say } from "../src/agent/language.ts";
 import type { AgentContext } from "../src/agent/types.ts";
 
 const now = new Date("2026-12-21T06:00:00Z"); // Monday, IST
@@ -88,16 +89,44 @@ test("unrelated weather questions do not leave a delivery date behind", async ()
   }
 });
 
-test("greetings and customer introductions keep the COD delivery flow active", async () => {
-  assert.match(startAgent("COD_NOT_READY").text, /^Hi!/);
-  for (const text of ["hi", "hello", "I am Samarth", "I'm Samarth", "This is Samarth"]) {
-    const result = await advanceAgent(startAgent("COD_NOT_READY").state, text, context("COD_NOT_READY"));
+test("first prompt does not guess a language greeting", () => {
+  assert.doesNotMatch(startAgent("COD_NOT_READY").text, /^Hi!/);
+  assert.match(startAgent("COD_NOT_READY", "ta").text, /பணம்/);
+});
+
+test("standalone greetings, introductions, thanks and goodbyes use hard-coded replies", async () => {
+  for (const [text, key] of [
+    ["hi", "greeting"], ["hello", "greeting"], ["I am Samarth", "greeting"], ["I'm Samarth", "greeting"],
+    ["thank you", "thanks"], ["thanks", "thanks"], ["bye", "goodbye"], ["goodbye", "goodbye"]
+  ] as const) {
+    let classifyCalls = 0;
+    let verifyCalls = 0;
+    const result = await advanceAgent(startAgent("COD_NOT_READY").state, text, {
+      ...context("COD_NOT_READY"), classify: async () => { classifyCalls++; return undefined; },
+      verifyLanguage: async () => { verifyCalls++; return undefined; }
+    });
     assert.equal(result.state.phase, "collecting", text);
-    assert.equal(result.state.outcome, undefined, text);
     assert.equal(result.handoff, undefined, text);
     assert.equal(result.action, undefined, text);
-    assert.match(result.text, /prepaid|payment link|delivery attempt/i, text);
+    assert.equal(result.skipRewrite, true, text);
+    assert.equal(result.text, say(result.state.language, key), text);
+    assert.equal(classifyCalls, 0, text);
+    assert.equal(verifyCalls, 0, text);
   }
+  assert.match((await advanceAgent(startAgent("CUSTOMER_NOT_REACHABLE").state, "வணக்கம்", context("CUSTOMER_NOT_REACHABLE"))).text, /உதவலாம்/);
+  assert.match((await advanceAgent(startAgent("CUSTOMER_NOT_REACHABLE").state, "நன்றி", context("CUSTOMER_NOT_REACHABLE"))).text, /பரவாயில்லை/);
+});
+
+test("a greeting combined with a delivery question is handled by normal intent logic", async () => {
+  let classifyCalls = 0;
+  const result = await advanceAgent(startAgent("CUSTOMER_NOT_REACHABLE").state,
+    "Hi, can you tell me what is happening with this order?", {
+      ...context("CUSTOMER_NOT_REACHABLE"), classify: async () => { classifyCalls++; return "reattempt"; }
+    });
+  assert.equal(classifyCalls, 1);
+  assert.equal(result.skipRewrite, undefined);
+  assert.equal(result.handoff, undefined);
+  assert.match(result.text, /choose a date/i);
 });
 
 test("named month dates in a customer message become a delivery proposal", async () => {

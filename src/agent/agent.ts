@@ -12,14 +12,7 @@ export function startAgent(reason: string, preferred?: string | null) {
     reason === "FUTURE_DELIVERY_REQUESTED" ? "future" :
     reason === "CUSTOMER_REFUSED" ? "refused" :
     reason === "COD_NOT_READY" ? "cod" : "unreachable";
-  return { state: { language, phase: "collecting" } as AgentState, text: say(language, "welcome") + say(language, key) };
-}
-
-function promptForReason(reason: string): "address" | "future" | "refused" | "cod" | "unreachable" {
-  return reason === "ADDRESS_ISSUE" ? "address" :
-    reason === "FUTURE_DELIVERY_REQUESTED" ? "future" :
-    reason === "CUSTOMER_REFUSED" ? "refused" :
-    reason === "COD_NOT_READY" ? "cod" : "unreachable";
+  return { state: { language, phase: "collecting" } as AgentState, text: say(language, key) };
 }
 
 function propose(state: AgentState, action: Action): TurnResult {
@@ -41,17 +34,25 @@ export async function advanceAgent(previous: AgentState, text: string, context: 
     return { state, text: say(language, "opt"), action: { kind: "opt-out" } };
   }
   if (state.phase === "human") return reply("");
-  if (state.phase === "resolved" || state.phase === "closed" || state.phase === "write_pending") return reply("");
+  if (state.phase === "write_pending") return reply("");
   if (isAbuse(text)) {
     state = { language, phase: "closed", outcome: "close_politely" };
     return reply(say(language, "close"));
   }
-  // Greetings and simple introductions are normal conversation. Re-ask the
-  // question for this NDR reason instead of recording an unrecognized handoff.
-  const greetingOrIntro = /^(?:(?:hi|hello|hey|vanakkam|नमस्ते|வணக்கம்)[.! ,।]*|(?:hi|hello|hey)?\s*(?:i am|i'm|this is|my name is)\s+[\p{L}][\p{L}'’-]{0,30}[.! ,।]*|(?:my name is|mera naam|என் பெயர்)\s+[\p{L}][\p{L}'’-]{0,30}[.! ,।]*)$/iu;
-  if (greetingOrIntro.test(text.trim())) {
-    return reply(say(language, "welcome") + say(language, promptForReason(context.reason)));
+  // Keep short courtesies local and hard-coded; only a standalone greeting
+  // uses this path, so a greeting plus a delivery issue reaches intent handling.
+  const standaloneGreeting = /^(?:hi|hi there|hello|hello there|hey|hey there|howdy|good morning|good afternoon|good evening|vanakkam|namaste|नमस्ते|नमस्कार|வணக்கம்)[.! ,।]*$/iu;
+  const introduction = /^(?:(?:hi|hello|hey)?\s*(?:i am|i'm|this is|my name is)\s+[\p{L}][\p{L}'’-]{0,30}|(?:my name is|mera naam|என் பெயர்)\s+[\p{L}][\p{L}'’-]{0,30})[.! ,।]*$/iu;
+  if (standaloneGreeting.test(text.trim()) || introduction.test(text.trim())) {
+    return { ...reply(say(language, "greeting")), skipRewrite: true };
   }
+  if (/^(?:thanks|thanks a lot|thank you|thank you so much|thank u|thankyou|thx|shukriya|dhanyavaad|धन्यवाद|शुक्रिया|நன்றி|ரொம்ப நன்றி|nandri|romba nandri)[.! ,।]*$/iu.test(text.trim())) {
+    return { ...reply(say(language, "thanks")), skipRewrite: true };
+  }
+  if (/^(?:bye|bye bye|goodbye|good bye|see you|take care|போய் வருகிறேன்|போயிட்டு வரேன்|பிரியாவிடை|अलविदा|फिर मिलेंगे|चलता हूँ|चलती हूँ)[.! ,।]*$/iu.test(text.trim())) {
+    return { ...reply(say(language, "goodbye")), skipRewrite: true };
+  }
+  if (state.phase === "resolved" || state.phase === "closed") return reply("");
   if (isOffTopic(text)) {
     state = { language, phase: "collecting", outcome: "redirect" };
     return reply(say(language, "redirect"));

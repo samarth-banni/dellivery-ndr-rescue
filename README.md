@@ -40,13 +40,14 @@ To create a new sandbox tenant, use `POST https://d2fx6o52qv8n2b.cloudfront.net/
 - `GET /api/ndrs/{id}/timeline` returns shipment events.
 - Evaluation hooks are gated by `ENABLE_EVAL_HOOKS=true`.
 
-The model never writes customer replies or shipment actions. Delivery actions
-remain behind deterministic validation and customer confirmation.
+Gemini may rephrase an approved customer reply. It cannot choose shipment
+actions or write to the TMS. Delivery actions remain behind deterministic
+validation and customer confirmation.
 
 See [Day 3](docs/day-3.md) for durable writes and
 [Day 4](docs/day-4.md) for chat and Ops metrics.
 
-## Gemini classification
+## Gemini classification and replies
 
 Gemini can classify ambiguous delivery messages, verify uncertain language and
 rephrase approved customer replies. Configure the API key and lightweight model

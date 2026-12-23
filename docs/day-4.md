@@ -20,7 +20,8 @@ observations do not update the last known result.
 
 ## Gemini classification
 
-Gemini can classify ambiguous delivery intent and verify uncertain language.
+Gemini can classify ambiguous delivery intent, verify uncertain language and
+rephrase approved customer replies.
 Configure the API key and lightweight model in `.env`:
 
 ```env
@@ -30,11 +31,12 @@ GEMINI_MODEL=gemini-3.5-flash-lite
 ENABLE_GEMINI_LANGUAGE_VERIFY=true
 ```
 
-The app sends only allowlisted language and intent markers and accepts only
-predefined language or intent labels. It does not request free-form customer
-responses and does not allow model output to trigger TMS writes. Unknown or
-failed model calls fall back to deterministic agent logic. Keep the key in
-`.env`, which Git ignores.
+The app sends only fixed-vocabulary customer context and the agent's already
+approved reply. Its system prompt restricts responses to delivery support and
+blocks unrelated creative or coding requests, invented details, discounts,
+refunds and claims that a TMS action succeeded. The model cannot trigger TMS
+writes. PII-bearing replies bypass Gemini, and unsafe or failed model output
+falls back to the deterministic reply. Keep the key in `.env`, which Git ignores.
 
 ## Run and verify
 

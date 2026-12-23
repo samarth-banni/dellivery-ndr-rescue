@@ -48,8 +48,9 @@ See [Day 3](docs/day-3.md) for durable writes and
 
 ## Gemini classification
 
-Gemini can classify ambiguous delivery messages and verify uncertain language.
-Configure the API key and lightweight model in `.env`:
+Gemini can classify ambiguous delivery messages, verify uncertain language and
+rephrase approved customer replies. Configure the API key and lightweight model
+in `.env`:
 
 ```env
 ENABLE_LLM=true
@@ -58,9 +59,10 @@ GEMINI_MODEL=gemini-3.5-flash-lite
 ENABLE_GEMINI_LANGUAGE_VERIFY=true
 ```
 
-Keep the key in `.env`, which Git ignores. The model only returns fixed intent
-or language labels. Delivery replies and TMS actions remain controlled by the
-application.
+Keep the key in `.env`, which Git ignores. The model sees fixed-vocabulary
+customer context and the agent's approved reply. The local agent decides
+outcomes and TMS actions. Unsafe or failed model output falls back to the
+approved deterministic reply.
 
 ## Verification
 

@@ -7,6 +7,8 @@ import { advanceAgent, finishAction, startAgent } from "./agent.ts";
 import { say } from "./language.ts";
 import { createGeminiClassifier } from "./gemini.ts";
 import { createGeminiLanguageVerifier } from "./gemini-language.ts";
+import { createGeminiReply } from "./gemini-reply.ts";
+import { maskedIntentText } from "./gemini.ts";
 import type { AgentState } from "./types.ts";
 import { queueAction, sendIntent, recoverWrites } from "./writeback.ts";
 
@@ -38,6 +40,21 @@ export class ConversationService {
     model: process.env.GEMINI_MODEL || undefined
   });
   private verifyLanguage = this.geminiLanguage;
+  private geminiReply = createGeminiReply({
+    enabled: process.env.ENABLE_LLM === "true",
+    key: process.env.GEMINI_API_KEY ?? "",
+    model: process.env.GEMINI_MODEL || undefined
+  });
+  private async rewriteReply(db: PoolClient, conversationId: string, text: string, language: AgentState["language"]) {
+    if (!this.geminiReply) return text;
+    const rows = await db.query(`SELECT role,text FROM messages WHERE conversation_id=$1
+      ORDER BY created_at DESC,id DESC LIMIT 6`, [conversationId]);
+    const context = rows.rows.reverse().map(row => ({
+      role: row.role === "customer" ? "user" as const : "model" as const,
+      text: row.role === "customer" ? maskedIntentText(row.text as string) : "An approved delivery-support reply was sent."
+    }));
+    return this.geminiReply(text, language, context);
+  }
   constructor(pool: Pool, normalTms?: TmsClient) {
     this.pool = pool;
     this.normalTms = normalTms;
@@ -79,7 +96,7 @@ export class ConversationService {
         return { conversation_id: existing.rows[0].id as string, messages: [] };
       }
       const id: string = inserted.rows[0].id;
-      const text = opted.rowCount ? "" : initial.text;
+      const text = opted.rowCount ? "" : await this.rewriteReply(db, id, initial.text, initial.state.language);
       await message(db, id, "agent", text);
       await timeline(db, ndr.ndr_id, opted.rowCount ? "contact_suppressed" : "customer_contacted", { conversation_id: id });
       await db.query("COMMIT");
@@ -129,6 +146,7 @@ export class ConversationService {
       let reply = result.text;
       let next = result.state;
       if (result.handoff) {
+        reply = await this.rewriteReply(db, id, reply, next.language);
         await db.query("BEGIN");
         try {
           await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,2))", [row.contact_ref]);
@@ -172,6 +190,7 @@ export class ConversationService {
           reply = finished.text;
         }
       }
+      reply = await this.rewriteReply(db, id, reply, next.language);
       await persistState(db, id, next);
       await message(db, id, "agent", reply);
       if (reply) await timeline(db, row.ndr_id, "agent_message", { conversation_id: id });

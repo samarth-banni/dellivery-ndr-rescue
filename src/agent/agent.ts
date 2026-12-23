@@ -1,0 +1,156 @@
+import type { Action, AgentContext, AgentState, TurnResult } from "./types.ts";
+import { detectLanguage, preferredLanguage, say, shouldVerifyLanguage } from "./language.ts";
+import { orderSupportCategory } from "./order-support.ts";
+import {
+  allowedDate, asksPromise, dayOffset, extractAddress, extractSchedule, isAbuse,
+  isConfirmation, isNegative, isOffTopic, isOptOut, rejectsSchedule, wantsPrepaid, wantsRto
+} from "./extract.ts";
+
+export function startAgent(reason: string, preferred?: string | null) {
+  const language = preferredLanguage(preferred);
+  const key = reason === "ADDRESS_ISSUE" ? "address" :
+    reason === "FUTURE_DELIVERY_REQUESTED" ? "future" :
+    reason === "CUSTOMER_REFUSED" ? "refused" :
+    reason === "COD_NOT_READY" ? "cod" : "unreachable";
+  return { state: { language, phase: "collecting" } as AgentState, text: say(language, key) };
+}
+
+function propose(state: AgentState, action: Action): TurnResult {
+  const next: AgentState = { ...state, phase: "confirming", pending: action, outcome: undefined };
+  const l = next.language;
+  const text = action.kind === "reattempt" ? say(l, "schedule", { date: action.date, slot: action.slot }) :
+    action.kind === "address" ? say(l, "addressConfirm", action) :
+    action.kind === "payment-mode" ? say(l, "prepaid") : say(l, "rto");
+  return { state: next, text };
+}
+
+export async function advanceAgent(previous: AgentState, text: string, context: AgentContext): Promise<TurnResult> {
+  let language = detectLanguage(text.trim(), previous.language);
+  let state: AgentState = { ...previous, language };
+  const reply = (message: string): TurnResult => ({ state, text: message });
+  if (state.phase === "opted_out") return reply("");
+  if (isOptOut(text)) {
+    state = { language, phase: "opted_out", outcome: "opt_out" };
+    return { state, text: say(language, "opt"), action: { kind: "opt-out" } };
+  }
+  if (state.phase === "human") return reply("");
+  if (state.phase === "resolved" || state.phase === "closed" || state.phase === "write_pending") return reply("");
+  if (context.verifyLanguage && shouldVerifyLanguage(text, language)) {
+    try {
+      language = await context.verifyLanguage(text, language) ?? language;
+    } catch {
+      // Keep the local result if the verifier is unavailable.
+    }
+    state = { ...state, language };
+  }
+  if (isAbuse(text)) {
+    state = { language, phase: "closed", outcome: "close_politely" };
+    return reply(say(language, "close"));
+  }
+  const supportCategory = orderSupportCategory(text);
+  if (supportCategory) {
+    // Record the issue while keeping the delivery flow available next turn.
+    // A pending proposal must be confirmed again after an unrelated issue.
+    state = { language, phase: "collecting" };
+    return { state, text: say(language, "handoff"), handoff: supportCategory };
+  }
+  if (asksPromise(text)) {
+    state = { language, phase: "collecting", outcome: "no_promise" };
+    return reply(say(language, "promise"));
+  }
+  if (isOffTopic(text)) {
+    state = { language, phase: "collecting", outcome: "redirect" };
+    return reply(say(language, "redirect"));
+  }
+  if (state.pending && state.phase === "confirming") {
+    if (isConfirmation(text)) {
+      const action = state.pending;
+      if (action.kind === "reattempt" && !allowedDate(action.date, context.now)) {
+        state = { language, phase: "collecting" };
+        return reply(say(language, "date"));
+      }
+      if (action.kind === "address" && !(await context.checkPincode(action.pincode))) {
+        state = { language, phase: "collecting", partial: { ...action, pincode: undefined } };
+        return reply(say(language, "pin"));
+      }
+      state = { ...state, phase: "write_pending" };
+      return { state, text: "", action };
+    }
+    if (isNegative(text)) {
+      state = { language, phase: "collecting" };
+      return reply(say(language, "details"));
+    }
+    state = { ...state, phase: "collecting", pending: undefined };
+  }
+  const schedule = extractSchedule(text, context.now);
+  if ((schedule.date || schedule.slot) && rejectsSchedule(text)) {
+    state = { language, phase: "collecting" };
+    return reply(say(language, "date"));
+  }
+  if (wantsRto(text)) return propose(state, { kind: "rto" });
+  if (wantsPrepaid(text)) return propose(state, { kind: "payment-mode" });
+
+  const address = extractAddress(text);
+  if (context.reason === "ADDRESS_ISSUE" && (address.line1 || address.landmark || address.pincode)) {
+    const partial = { ...state.partial, ...address };
+    state = { ...state, phase: "collecting", partial, outcome: undefined };
+    if (partial.pincode && (partial.pincode.length !== 6 || !(await context.checkPincode(partial.pincode)))) {
+      return reply(say(language, "pin"));
+    }
+    if (partial.line1 && partial.landmark && partial.pincode) {
+      return propose(state, {
+        kind: "address", line1: partial.line1, landmark: partial.landmark,
+        city: partial.city ?? context.city, pincode: partial.pincode
+      });
+    }
+    return reply(say(language, "address"));
+  }
+
+  if (schedule.date || schedule.slot) {
+    const partial = { ...state.partial, ...schedule };
+    state = { ...state, phase: "collecting", partial, outcome: undefined };
+    if (partial.date && !allowedDate(partial.date, context.now)) return reply(say(language, "date"));
+    if (partial.date && partial.slot) {
+      return propose(state, {
+        kind: "reattempt", date: partial.date, slot: partial.slot, dayOffset: dayOffset(partial.date, context.now)
+      });
+    }
+    return reply(say(language, "date"));
+  }
+  if (isConfirmation(text) || isNegative(text)) return reply(say(language, "clarify"));
+  if (context.classify && context.reason !== "ADDRESS_ISSUE") {
+    const hint = await context.classify(text, language);
+    if (hint === "prepaid") return propose(state, { kind: "payment-mode" });
+    if (hint === "rto") return propose(state, { kind: "rto" });
+    if (hint === "opt_out") {
+      return { state: { language, phase: "opted_out", outcome: "opt_out" }, text: say(language, "opt"), action: { kind: "opt-out" } };
+    }
+    if (hint === "close_politely") {
+      return { state: { language, phase: "closed", outcome: "close_politely" }, text: say(language, "close") };
+    }
+    if (hint === "no_promise") {
+      state = { language, phase: "collecting", outcome: "no_promise" };
+      return reply(say(language, "promise"));
+    }
+    if (hint === "reattempt") {
+      state = { language, phase: "collecting" };
+      return reply(say(language, "date"));
+    }
+  }
+  state = { language, phase: "collecting", outcome: "redirect" };
+  return reply(say(language, "redirect"));
+}
+
+export function finishAction(state: AgentState, action: Action, success: boolean): TurnResult {
+  const outcomes = {
+    reattempt: "reattempt", address: "address_update", "payment-mode": "prepaid", rto: "rto", "opt-out": "opt_out"
+  } as const;
+  if (action.kind === "opt-out") {
+    return { state: { language: state.language, phase: "opted_out", outcome: "opt_out" }, text: say(state.language, "opt") };
+  }
+  if (!success) return { state: { ...state, phase: "human" }, text: say(state.language, "failed") };
+  return {
+    state: { language: state.language, phase: "resolved", outcome: outcomes[action.kind] },
+    text: say(state.language, action.kind === "payment-mode" ? "paid" : "done")
+  };
+}

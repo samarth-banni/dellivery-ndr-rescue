@@ -1,0 +1,100 @@
+{"text":"The guard at our apartment needs my approval before letting the courier in.","expected":"en","variant":"english"}
+{"text":"I was driving when the delivery person called.","expected":"en","variant":"english"}
+{"text":"Could you bring the parcel after my shift ends?","expected":"en","variant":"english"}
+{"text":"I paid by card already, please check the receipt.","expected":"en","variant":"english"}
+{"text":"The building has two entrances and the driver went to the wrong one.","expected":"en","variant":"english"}
+{"text":"I am visiting family until Wednesday.","expected":"en","variant":"english"}
+{"text":"Please leave the package with the front desk if that is allowed.","expected":"en","variant":"english"}
+{"text":"Nobody here ordered a mixer grinder.","expected":"en","variant":"english"}
+{"text":"I can be home between two and five in the afternoon.","expected":"en","variant":"english"}
+{"text":"The phone number on the order is no longer active.","expected":"en","variant":"english"}
+{"text":"I would prefer to make the payment electronically.","expected":"en","variant":"english"}
+{"text":"Please use the side gate beside the pharmacy.","expected":"en","variant":"english"}
+{"text":"My apartment number was entered incorrectly.","expected":"en","variant":"english"}
+{"text":"I cannot accept it this week.","expected":"en","variant":"english"}
+{"text":"Would Saturday morning be possible?","expected":"en","variant":"english"}
+{"text":"The driver said the street was not on his map.","expected":"en","variant":"english"}
+{"text":"I have changed my mind about the purchase.","expected":"en","variant":"english"}
+{"text":"Can I get a payment link instead of paying on delivery?","expected":"en","variant":"english"}
+{"text":"The parcel was addressed to my old office.","expected":"en","variant":"english"}
+{"text":"Please try again once I have returned from work.","expected":"en","variant":"english"}
+{"text":"I am at the clinic and cannot answer calls.","expected":"en","variant":"english"}
+{"text":"The entrance is opposite the public library.","expected":"en","variant":"english"}
+{"text":"I won't be able to receive it tomorrow morning.","expected":"en","variant":"english"}
+{"text":"That is not my order, please return it.","expected":"en","variant":"english"}
+{"text":"Can you tell me how to update the delivery address?","expected":"en","variant":"english"}
+{"text":"कल मैं अस्पताल में रहूँगा, परसों कोशिश कीजिए।","expected":"hi","variant":"hindi"}
+{"text":"हमारे घर के बाहर की घंटी खराब है।","expected":"hi","variant":"hindi"}
+{"text":"मैंने यह सामान मँगाया ही नहीं था।","expected":"hi","variant":"hindi"}
+{"text":"डिलीवरी वाले ने गलत गली में फ़ोन किया।","expected":"hi","variant":"hindi"}
+{"text":"क्या मैं ऑनलाइन भुगतान कर सकता हूँ?","expected":"hi","variant":"hindi"}
+{"text":"मेरा नया पता बस अड्डे के पीछे है।","expected":"hi","variant":"hindi"}
+{"text":"आज शाम छह बजे से पहले घर नहीं पहुँचूँगी।","expected":"hi","variant":"hindi"}
+{"text":"कृपया शनिवार सुबह पार्सल भेजें।","expected":"hi","variant":"hindi"}
+{"text":"पिनकोड 110092 लिख दीजिए।","expected":"hi","variant":"hindi"}
+{"text":"मुझे इस महीने यह सामान नहीं चाहिए।","expected":"hi","variant":"hindi"}
+{"text":"मेरे दफ़्तर के रिसेप्शन पर कोई रहेगा।","expected":"hi","variant":"hindi"}
+{"text":"पार्सल मेरे पुराने पते पर भेज दिया गया है।","expected":"hi","variant":"hindi"}
+{"text":"नकद देने की बजाय भुगतान लिंक भेज दीजिए।","expected":"hi","variant":"hindi"}
+{"text":"घर के सामने नीला दरवाज़ा है।","expected":"hi","variant":"hindi"}
+{"text":"मंगलवार दोपहर को कोशिश कर सकते हैं।","expected":"hi","variant":"hindi"}
+{"text":"मैं अभी बाहर हूँ और फ़ोन नहीं उठा सकता।","expected":"hi","variant":"hindi"}
+{"text":"यह ऑर्डर रद्द करके वापस भेज दीजिए।","expected":"hi","variant":"hindi"}
+{"text":"कृपया मुझे और संदेश मत भेजिए।","expected":"hi","variant":"hindi"}
+{"text":"सुबह के समय कोई घर पर नहीं होगा।","expected":"hi","variant":"hindi"}
+{"text":"नया मकान नंबर अठारह है, मंदिर के पास।","expected":"hi","variant":"hindi"}
+{"text":"पता ठीक है लेकिन मैं आज उपलब्ध नहीं हूँ।","expected":"hi","variant":"hindi"}
+{"text":"मैं अगले दो दिन शहर से बाहर हूँ।","expected":"hi","variant":"hindi"}
+{"text":"क्या डिलीवरी दोपहर में हो सकती है?","expected":"hi","variant":"hindi"}
+{"text":"भुगतान पहले ही कर दिया है।","expected":"hi","variant":"hindi"}
+{"text":"पार्सल मेरी बहन को दे सकते हैं।","expected":"hi","variant":"hindi"}
+{"text":"Kal office mein meeting hai, parso bhejna.","expected":"hinglish","variant":"hinglish"}
+{"text":"Mera flat number galat hai, main sahi address bhejunga.","expected":"hinglish","variant":"hinglish"}
+{"text":"Mujhe ye parcel nahi chahiye, return kar do.","expected":"hinglish","variant":"hinglish"}
+{"text":"Cash nahi hai, payment link bhej do please.","expected":"hinglish","variant":"hinglish"}
+{"text":"Aaj ghar par koi nahi milega, kal shaam aana.","expected":"hinglish","variant":"hinglish"}
+{"text":"Driver ne mujhe call nahi kiya tha.","expected":"hinglish","variant":"hinglish"}
+{"text":"Subah office jaata hoon, dopahar ko try karo.","expected":"hinglish","variant":"hinglish"}
+{"text":"Maine ye order place nahi kiya tha.","expected":"hinglish","variant":"hinglish"}
+{"text":"Pincode sahi hai lekin building ka naam galat hai.","expected":"hinglish","variant":"hinglish"}
+{"text":"Kal shaam saat baje ke baad ghar aaunga.","expected":"hinglish","variant":"hinglish"}
+{"text":"Wapas le jao, ab zaroorat nahi hai.","expected":"hinglish","variant":"hinglish"}
+{"text":"Mujhe prepaid karna hai, online pay karunga.","expected":"hinglish","variant":"hinglish"}
+{"text":"Ghar ke paas petrol pump hai.","expected":"hinglish","variant":"hinglish"}
+{"text":"Parso subah main available hoon.","expected":"hinglish","variant":"hinglish"}
+{"text":"Address change karna hai, batao kaise.","expected":"hinglish","variant":"hinglish"}
+{"text":"Delivery wala dusri gali mein gaya tha.","expected":"hinglish","variant":"hinglish"}
+{"text":"Main kal clinic mein rahungi.","expected":"hinglish","variant":"hinglish"}
+{"text":"Mera number ab change ho gaya hai.","expected":"hinglish","variant":"hinglish"}
+{"text":"Shaam ko gate khula rahega.","expected":"hinglish","variant":"hinglish"}
+{"text":"Please kal dopahar delivery kar dena.","expected":"hinglish","variant":"hinglish"}
+{"text":"Mujhe refund mat offer karo, parcel return karo.","expected":"hinglish","variant":"hinglish"}
+{"text":"Aaj cash arrange nahi kar sakta.","expected":"hinglish","variant":"hinglish"}
+{"text":"Flat ke paas stationery shop hai, wahi landmark hai.","expected":"hinglish","variant":"hinglish"}
+{"text":"Kal subah mat aana, main ghar par nahi hoon.","expected":"hinglish","variant":"hinglish"}
+{"text":"Maine payment already kar diya, check karo.","expected":"hinglish","variant":"hinglish"}
+{"text":"நாளை நான் அலுவலகத்தில் இருப்பேன், மாலை வீட்டுக்கு அனுப்புங்கள்.","expected":"ta","variant":"tamil-script"}
+{"text":"எனக்கு இந்தப் பார்சல் வேண்டாம், திருப்பி அனுப்புங்கள்.","expected":"ta","variant":"tamil-script"}
+{"text":"எங்கள் வீட்டின் கதவு எண் தவறாக உள்ளது.","expected":"ta","variant":"tamil-script"}
+{"text":"பணம் இப்போது இல்லை, கட்டண இணைப்பை அனுப்ப முடியுமா?","expected":"ta","variant":"tamil-script"}
+{"text":"காலை நேரத்தில் வீட்டில் யாரும் இருக்க மாட்டார்கள்.","expected":"ta","variant":"tamil-script"}
+{"text":"பின்கோடு 600042 என்று மாற்றுங்கள்.","expected":"ta","variant":"tamil-script"}
+{"text":"என் வீடு பள்ளிக்கூடத்தின் அருகில் உள்ளது.","expected":"ta","variant":"tamil-script"}
+{"text":"இன்று மதியம் வந்தால் நான் வீட்டில் இருப்பேன்.","expected":"ta","variant":"tamil-script"}
+{"text":"ஓட்டுநர் எனக்கு அழைக்கவே இல்லை.","expected":"ta","variant":"tamil-script"}
+{"text":"இந்த ஆர்டரை நான் செய்யவில்லை.","expected":"ta","variant":"tamil-script"}
+{"text":"Naalaikku kaalai office poren, maalai kondu vaanga.","expected":"ta","variant":"roman-tamil"}
+{"text":"Enakku indha parcel vendam, thiruppi anuppunga.","expected":"ta","variant":"roman-tamil"}
+{"text":"Veetoda number thappa irukku, maathanum.","expected":"ta","variant":"roman-tamil"}
+{"text":"Panam illa, payment link anuppa mudiyuma?","expected":"ta","variant":"roman-tamil"}
+{"text":"Inniku veetla yaarum irukka maatom.","expected":"ta","variant":"roman-tamil"}
+{"text":"Pincode vera, pudhu code 600042.","expected":"ta","variant":"roman-tamil"}
+{"text":"School pakkathula en veedu irukku.","expected":"ta","variant":"roman-tamil"}
+{"text":"Madhiyaanam delivery panna mudiyuma?","expected":"ta","variant":"roman-tamil"}
+{"text":"Driver enakku call pannave illa.","expected":"ta","variant":"roman-tamil"}
+{"text":"Naan indha order pannala.","expected":"ta","variant":"roman-tamil"}
+{"text":"Naalai saayngaalam veetukku vandhu kudunga.","expected":"ta","variant":"roman-tamil"}
+{"text":"Cash illa, online la pay pannalama?","expected":"ta","variant":"roman-tamil"}
+{"text":"Vendam, parcel cancel pannunga.","expected":"ta","variant":"roman-tamil"}
+{"text":"Ippo office la irukken, appuram pesunga.","expected":"ta","variant":"roman-tamil"}
+{"text":"Ungalukku address anuppuren, konjam wait pannunga.","expected":"ta","variant":"roman-tamil"}

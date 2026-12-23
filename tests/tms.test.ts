@@ -1,0 +1,59 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { TmsClient, TmsError } from "../src/tms/client.ts";
+
+const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+const limiter = { acquire: async () => {} };
+const pause = async () => {};
+
+test("lost write response retries with the same key and payload", async () => {
+  const calls: RequestInit[] = [];
+  const fetcher: typeof fetch = async (_url, init) => {
+    calls.push(init!);
+    if (calls.length === 1) throw new Error("connection lost after commit");
+    return ok({ status: "scheduled" });
+  };
+  const client = new TmsClient("https://example.test", "test-key", { fetcher, limiter, pause });
+  await client.write("AWB1", "reattempt", { date: "2026-12-23", slot: "morning" }, "action-1");
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[0].headers, calls[1].headers);
+  assert.equal(calls[0].body, calls[1].body);
+  assert.equal((calls[1].headers as Record<string, string>)["Idempotency-Key"], "action-1");
+});
+
+test("honors Retry-After for 429", async () => {
+  const waits: number[] = [];
+  let calls = 0;
+  const fetcher: typeof fetch = async () => ++calls === 1
+    ? new Response("", { status: 429, headers: { "Retry-After": "3" } }) : ok({});
+  const client = new TmsClient("https://example.test", "test-key", {
+    fetcher, limiter, pause: async ms => { waits.push(ms); }
+  });
+  await client.shipment("AWB1");
+  assert.deepEqual(waits, [3000]);
+});
+
+test("retries 500 and stops on 400", async () => {
+  let calls = 0;
+  const fetcher: typeof fetch = async () => new Response("", { status: ++calls === 1 ? 500 : 400 });
+  const client = new TmsClient("https://example.test", "test-key", { fetcher, limiter, pause });
+  await assert.rejects(client.shipment("AWB1"), TmsError);
+  assert.equal(calls, 2);
+});
+
+test("writes require a key and pincodes require six digits", async () => {
+  const client = new TmsClient("https://example.test", "test-key", { limiter });
+  await assert.rejects(client.write("AWB1", "rto", { reason: "refused" }, ""), /idempotency/);
+  await assert.rejects(client.pincode("12345"), /six digits/);
+});
+
+test("reads the pagination envelope", async () => {
+  let url = "";
+  const fetcher: typeof fetch = async input => {
+    url = String(input);
+    return ok({ data: [], page: 2, per_page: 50, total: 50, next_page: null });
+  };
+  const client = new TmsClient("https://example.test", "test-key", { fetcher, limiter });
+  assert.equal((await client.page(2)).next_page, null);
+  assert.match(url, /page=2/);
+});

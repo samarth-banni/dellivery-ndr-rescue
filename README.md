@@ -44,23 +44,23 @@ The model never writes customer replies or shipment actions. Delivery actions
 remain behind deterministic validation and customer confirmation.
 
 See [Day 3](docs/day-3.md) for durable writes and
-[Day 4](docs/day-4.md) for chat, Ops metrics and FreeLLMAPI setup.
+[Day 4](docs/day-4.md) for chat and Ops metrics.
 
-## FreeLLMAPI
+## Gemini classification
 
-Configure its base URL, unified API key and model in `.env`:
+Gemini can classify ambiguous delivery messages and verify uncertain language.
+Configure the API key and lightweight model in `.env`:
 
 ```env
 ENABLE_LLM=true
-LLM_PROVIDER=freellmapi
-FREELLMAPI_BASE_URL=http://127.0.0.1:3001/v1
-FREELLMAPI_API_KEY=your-local-unified-key
-FREELLMAPI_MODEL=auto
+GEMINI_API_KEY=your-local-gemini-api-key
+GEMINI_MODEL=gemini-3.5-flash-lite
+ENABLE_GEMINI_LANGUAGE_VERIFY=true
 ```
 
-Use the URL shown by your FreeLLMAPI instance if its port differs. Keep the
-key in `.env`, which Git ignores. Provider routing can reduce dependence on
-one model provider, while each upstream free-tier quota still applies.
+Keep the key in `.env`, which Git ignores. The model only returns fixed intent
+or language labels. Delivery replies and TMS actions remain controlled by the
+application.
 
 ## Verification
 
@@ -93,4 +93,4 @@ not configured.
 The 300-conversation replay currently matches 300/300, but it measures the
 supplied development set rather than unseen customer performance. The chat is
 a browser pilot channel. A public deployment still needs its production
-channel, access plan, database, TMS configuration and reachable FreeLLMAPI.
+channel, access plan, database and TMS configuration.

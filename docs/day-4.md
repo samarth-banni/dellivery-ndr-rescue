@@ -18,25 +18,23 @@ The local web UI is served by Fastify:
 The server checks up to three eligible shipments each minute. Unsuccessful
 observations do not update the last known result.
 
-## Optional FreeLLMAPI
+## Gemini classification
 
-FreeLLMAPI exposes OpenAI-compatible chat completions. Use the base URL shown
-in your FreeLLMAPI dashboard:
+Gemini can classify ambiguous delivery intent and verify uncertain language.
+Configure the API key and lightweight model in `.env`:
 
 ```env
 ENABLE_LLM=true
-LLM_PROVIDER=freellmapi
-FREELLMAPI_BASE_URL=http://127.0.0.1:3001/v1
-FREELLMAPI_API_KEY=your-local-unified-key
-FREELLMAPI_MODEL=auto
+GEMINI_API_KEY=your-local-gemini-api-key
+GEMINI_MODEL=gemini-3.5-flash-lite
+ENABLE_GEMINI_LANGUAGE_VERIFY=true
 ```
 
-Use `auto` for FreeLLMAPI model routing. Each upstream provider's quotas still
-apply. The app sends only allowlisted language and intent markers and accepts
-only predefined language or intent labels. It does not request free-form
-customer responses and does not allow model output to trigger TMS writes.
-Unknown or failed model calls fall back to deterministic agent logic. Keep
-the unified API key in `.env`, which Git ignores.
+The app sends only allowlisted language and intent markers and accepts only
+predefined language or intent labels. It does not request free-form customer
+responses and does not allow model output to trigger TMS writes. Unknown or
+failed model calls fall back to deterministic agent logic. Keep the key in
+`.env`, which Git ignores.
 
 ## Run and verify
 
@@ -50,5 +48,5 @@ pnpm.cmd run eval
 
 The customer channel here is a browser pilot, not a WhatsApp or Telegram
 integration. Before production deployment, Day 5 still needs an agreed
-customer-access plan and a FreeLLMAPI endpoint reachable by the server.
+customer-access plan and a Gemini API key configured for production.
 Automated team notifications for order support are not configured.

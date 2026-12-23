@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createFreeLlm } from "../src/agent/freellm.ts";
+import { createFreeLlm, withProviderFallback } from "../src/agent/freellm.ts";
 import { advanceAgent, startAgent } from "../src/agent/agent.ts";
 
 test("FreeLLMAPI uses the configured endpoint and accepts only validated labels", async () => {
@@ -26,4 +26,14 @@ test("off-topic creative and coding requests never produce delivery actions", as
     assert.equal(result.action, undefined, text);
     assert.equal(result.state.outcome, "redirect", text);
   }
+});
+
+test("provider fallback uses the backup when the primary has no safe label", async () => {
+  let backupCalls = 0;
+  const classify = withProviderFallback(
+    async (_text: string, _language: "en") => undefined,
+    async (_text: string, _language: "en") => { backupCalls += 1; return "reattempt" as const; }
+  );
+  assert.equal(await classify?.("try again", "en"), "reattempt");
+  assert.equal(backupCalls, 1);
 });

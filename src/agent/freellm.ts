@@ -6,6 +6,16 @@ import type { IntentHint, Language } from "./types.ts";
 const intentSchema = z.object({ intent: z.enum(["reattempt", "prepaid", "rto", "opt_out", "close_politely", "no_promise", "redirect"]) });
 const languageSchema = z.object({ language: z.enum(["en", "hi", "hinglish", "ta", "unknown"]) });
 
+export function withProviderFallback<Input extends unknown[], Output>(
+  primary?: (...input: Input) => Promise<Output | undefined>,
+  secondary?: (...input: Input) => Promise<Output | undefined>
+) {
+  if (!primary) return secondary;
+  if (!secondary) return primary;
+  return async (...input: Input): Promise<Output | undefined> =>
+    await primary(...input) ?? await secondary(...input);
+}
+
 // FreeLLMAPI exposes an OpenAI-compatible chat completions endpoint.
 export function createFreeLlm(options: {
   baseUrl: string; key: string; model: string; fetcher?: typeof fetch;

@@ -7,7 +7,7 @@ import { advanceAgent, finishAction, startAgent } from "./agent.ts";
 import { say } from "./language.ts";
 import { createGeminiClassifier } from "./gemini.ts";
 import { createGeminiLanguageVerifier } from "./gemini-language.ts";
-import { createFreeLlm } from "./freellm.ts";
+import { createFreeLlm, withProviderFallback } from "./freellm.ts";
 import type { AgentState } from "./types.ts";
 import { queueAction, sendIntent, recoverWrites } from "./writeback.ts";
 
@@ -30,18 +30,24 @@ export class ConversationService {
   private freeLlm = process.env.ENABLE_LLM === "true" && process.env.LLM_PROVIDER === "freellmapi"
     ? createFreeLlm({ baseUrl: process.env.FREELLMAPI_BASE_URL ?? "", key: process.env.FREELLMAPI_API_KEY ?? "",
       model: process.env.FREELLMAPI_MODEL || "auto" }) : undefined;
-  private classify = process.env.LLM_PROVIDER === "freellmapi" ? this.freeLlm?.classify : createGeminiClassifier({
+  private geminiClassify = createGeminiClassifier({
     enabled: process.env.ENABLE_LLM === "true",
     key: process.env.GEMINI_API_KEY ?? "",
     model: process.env.GEMINI_MODEL || undefined
   });
-  private verifyLanguage = process.env.LLM_PROVIDER === "freellmapi"
-    ? (process.env.ENABLE_GEMINI_LANGUAGE_VERIFY !== "false" ? this.freeLlm?.verifyLanguage : undefined)
-    : createGeminiLanguageVerifier({
+  private classify = process.env.LLM_PROVIDER === "freellmapi"
+    ? withProviderFallback(this.freeLlm?.classify, this.geminiClassify)
+    : this.geminiClassify;
+  private geminiLanguage = createGeminiLanguageVerifier({
     enabled: process.env.ENABLE_LLM === "true" && process.env.ENABLE_GEMINI_LANGUAGE_VERIFY !== "false",
     key: process.env.GEMINI_API_KEY ?? "",
     model: process.env.GEMINI_MODEL || undefined
   });
+  private verifyLanguage = process.env.LLM_PROVIDER === "freellmapi"
+    ? (process.env.ENABLE_GEMINI_LANGUAGE_VERIFY !== "false"
+      ? withProviderFallback(this.freeLlm?.verifyLanguage, this.geminiLanguage)
+      : undefined)
+    : this.geminiLanguage;
   constructor(pool: Pool, normalTms?: TmsClient) {
     this.pool = pool;
     this.normalTms = normalTms;

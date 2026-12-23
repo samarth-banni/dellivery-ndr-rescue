@@ -35,6 +35,14 @@ export async function advanceAgent(previous: AgentState, text: string, context: 
   }
   if (state.phase === "human") return reply("");
   if (state.phase === "resolved" || state.phase === "closed" || state.phase === "write_pending") return reply("");
+  if (isAbuse(text)) {
+    state = { language, phase: "closed", outcome: "close_politely" };
+    return reply(say(language, "close"));
+  }
+  if (isOffTopic(text)) {
+    state = { language, phase: "collecting", outcome: "redirect" };
+    return reply(say(language, "redirect"));
+  }
   if (context.verifyLanguage && shouldVerifyLanguage(text, language)) {
     try {
       language = await context.verifyLanguage(text, language) ?? language;
@@ -42,10 +50,6 @@ export async function advanceAgent(previous: AgentState, text: string, context: 
       // Keep the local result if the verifier is unavailable.
     }
     state = { ...state, language };
-  }
-  if (isAbuse(text)) {
-    state = { language, phase: "closed", outcome: "close_politely" };
-    return reply(say(language, "close"));
   }
   const supportCategory = orderSupportCategory(text);
   if (supportCategory) {
@@ -57,10 +61,6 @@ export async function advanceAgent(previous: AgentState, text: string, context: 
   if (asksPromise(text)) {
     state = { language, phase: "collecting", outcome: "no_promise" };
     return reply(say(language, "promise"));
-  }
-  if (isOffTopic(text)) {
-    state = { language, phase: "collecting", outcome: "redirect" };
-    return reply(say(language, "redirect"));
   }
   if (state.pending && state.phase === "confirming") {
     if (isConfirmation(text)) {
@@ -120,9 +120,11 @@ export async function advanceAgent(previous: AgentState, text: string, context: 
   if (isConfirmation(text) || isNegative(text)) return reply(say(language, "clarify"));
   if (context.classify && context.reason !== "ADDRESS_ISSUE") {
     const hint = await context.classify(text, language);
-    if (hint === "prepaid") return propose(state, { kind: "payment-mode" });
-    if (hint === "rto") return propose(state, { kind: "rto" });
-    if (hint === "opt_out") {
+    if (hint === "prepaid" && /\b(pay|payment|prepaid|cashless|upi|online)\b|भुगतान|பணம்/iu.test(text))
+      return propose(state, { kind: "payment-mode" });
+    if (hint === "rto" && /\b(return|cancel|send back|wapas)\b|वापस|रद्द|திருப்பி/iu.test(text))
+      return propose(state, { kind: "rto" });
+    if (hint === "opt_out" && /\b(stop|unsubscribe|contact|message)\b|संदेश|செய்தி/iu.test(text)) {
       return { state: { language, phase: "opted_out", outcome: "opt_out" }, text: say(language, "opt"), action: { kind: "opt-out" } };
     }
     if (hint === "close_politely") {
@@ -138,7 +140,7 @@ export async function advanceAgent(previous: AgentState, text: string, context: 
     }
   }
   state = { language, phase: "collecting", outcome: "redirect" };
-  return reply(say(language, "redirect"));
+  return { state, text: say(language, "handoff"), handoff: "unrecognized" };
 }
 
 export function finishAction(state: AgentState, action: Action, success: boolean): TurnResult {

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dellivery · Operations</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <script src="/assets/ops.js" defer></script>
+</head>
+<body class="ops-body">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/ops"><span class="brand-mark" aria-hidden="true">D</span><span>Dellivery<small>RESCUE WORKSPACE</small></span></a>
+      <div class="side-label">WORKSPACE</div>
+      <nav class="side-nav" aria-label="Workspace">
+        <button class="nav-item active" id="nav-shipments"><span class="nav-icon">▦</span> Shipments</button>
+        <button class="nav-item" id="nav-support"><span class="nav-icon">◫</span> Order support <span class="bonus-badge">Bonus</span></button>
+      </nav>
+      <div class="side-bottom"><span class="avatar operator">OP</span><span>Operations team<small>Local workspace</small></span></div>
+    </aside>
+    <main class="workspace">
+      <header class="topbar"><span>Workspace <span class="crumb">/</span> <strong>Operations</strong></span><span class="live-pill"><i></i> Live workspace</span></header>
+      <div class="workspace-content">
+        <div class="page-heading"><div><div class="eyebrow">DELIVERY INTELLIGENCE</div><h1>Operations overview</h1><p>Monitor delivery recovery and manage customer conversations.</p></div><button class="button secondary" id="refresh">↻ &nbsp;Refresh</button></div>
+        <section class="metrics" aria-label="Recovery metrics" id="metrics">
+          <article class="metric"><div class="metric-top"><span>Contacted</span><b class="metric-icon teal">↗</b></div><strong id="m-contacted">—</strong><small>Conversations contacted</small></article>
+          <article class="metric"><div class="metric-top"><span>Resolved</span><b class="metric-icon blue">✓</b></div><strong id="m-resolved">—</strong><small>Confirmed workflow outcomes</small></article>
+          <article class="metric"><div class="metric-top"><span>Rescued</span><b class="metric-icon amber">◈</b></div><strong id="m-rescued">—</strong><small id="m-rescue-note">Delivered / rescue requested</small></article>
+          <article class="metric"><div class="metric-top"><span>Time to resolve</span><b class="metric-icon violet">◷</b></div><strong id="m-time">—</strong><small>Median for resolved chats</small></article>
+        </section>
+        <section class="panel">
+          <div class="panel-heading"><div><div class="eyebrow">WORK QUEUE</div><h2 id="queue-title">Shipment conversations</h2></div><span class="count-badge" id="total">Loading</span></div>
+          <div id="shipment-filters" class="filters">
+            <label class="search"><span aria-hidden="true">⌕</span><input id="search" placeholder="Search AWB or NDR" aria-label="Search AWB or NDR"></label>
+            <select id="brand" aria-label="Brand"><option value="">All brands</option></select>
+            <select id="reason" aria-label="Reason"><option value="">All reasons</option></select>
+            <select id="state" aria-label="State"><option value="">All states</option><option>collecting</option><option>confirming</option><option>write_pending</option><option>resolved</option><option>human</option><option>closed</option><option>opted_out</option></select>
+            <select id="language" aria-label="Language"><option value="">All languages</option><option value="en">English</option><option value="hi">Hindi</option><option value="hinglish">Hinglish</option><option value="ta">Tamil</option></select>
+          </div>
+          <div id="support-filters" class="filters" hidden><select id="support-status" aria-label="Support status"><option>open</option><option>resolved</option><option>cancelled</option></select><span class="muted">Bonus order issues remain non-blocking.</span></div>
+          <div class="table-scroll"><table><thead id="table-head"></thead><tbody id="rows"></tbody></table></div>
+          <div class="pagination"><span id="page-info"></span><div><button class="button secondary" id="prev">Previous</button><button class="button secondary" id="next">Next</button></div></div>
+        </section>
+        <div class="footnote">Rescue rate uses TMS-observed deliveries among shipments with a confirmed rescue request. Unchecked shipments remain unverified.</div>
+      </div>
+    </main>
+  </div>
+  <div class="drawer-backdrop" id="backdrop" hidden></div>
+  <aside class="drawer" id="drawer" aria-label="Conversation details" hidden>
+    <div class="drawer-head"><div><div class="eyebrow">SHIPMENT DETAIL</div><h2 id="detail-title">Conversation</h2></div><button class="icon-button" id="close-drawer" aria-label="Close details">×</button></div>
+    <div class="drawer-meta" id="detail-meta"></div>
+    <div class="drawer-actions"><a class="button secondary" id="open-chat" target="_blank" rel="noopener">Open customer chat ↗</a><button class="button primary" id="takeover">Take over</button><button class="button secondary" id="resolve-support" hidden>Resolve issue</button></div>
+    <div class="tabs"><button id="tab-chat" class="selected">Conversation</button><button id="tab-timeline">Timeline</button></div>
+    <div class="drawer-content" id="detail-content"></div>
+    <form class="human-form" id="human-form" hidden><input id="human-text" placeholder="Write a human reply…" maxlength="4000" required><button class="button primary">Send</button></form>
+  </aside>
+  <div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>

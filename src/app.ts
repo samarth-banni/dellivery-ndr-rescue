@@ -6,11 +6,15 @@ import { registerEvalRoutes } from "./agent/routes.ts";
 import { ConversationService } from "./agent/service.ts";
 import { registerHandoffRoutes } from "./agent/handoffs.ts";
 import { z } from "zod";
+import { registerOpsRoutes } from "./ops/routes.ts";
+import { registerUiRoutes } from "./ui/routes.ts";
 
 export function createApp(pool: Pool, tms: TmsClient | null, options?: { evalEnabled: boolean; tmsBase: string; tmsKey?: string }) {
   const app = Fastify({ logger: false });
   const conversations = new ConversationService(pool, tms ?? undefined);
   registerHandoffRoutes(app, pool);
+  registerOpsRoutes(app, pool);
+  registerUiRoutes(app);
   if (options?.evalEnabled) registerEvalRoutes(app, pool, options.tmsBase);
   let syncing: Promise<unknown> | null = null;
   function startSync() {
@@ -70,7 +74,8 @@ export function createApp(pool: Pool, tms: TmsClient | null, options?: { evalEna
   app.get("/api/conversations/:id", async (request, reply) => {
     const id = z.string().uuid().safeParse((request.params as { id: string }).id);
     if (!id.success) return reply.code(400).send({ error: "Invalid conversation ID" });
-    const result = await pool.query("SELECT id,ndr_id,state,language FROM conversations WHERE id=$1 AND origin='poll'", [id.data]);
+    const result = await pool.query(`SELECT c.id,c.ndr_id,c.state,c.language,c.human_takeover,n.awb,n.brand
+      FROM conversations c JOIN ndr_events n ON n.ndr_id=c.ndr_id WHERE c.id=$1 AND c.origin='poll'`, [id.data]);
     if (!result.rowCount) return reply.code(404).send({ error: "Conversation not found" });
     const messages = await pool.query("SELECT role,text,created_at FROM messages WHERE conversation_id=$1 ORDER BY id", [id.data]);
     return { ...result.rows[0], messages: messages.rows };

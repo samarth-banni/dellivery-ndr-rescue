@@ -29,3 +29,20 @@ test("list validates pagination and sync requires a TMS key", async () => {
     await app.close();
   }
 });
+
+test("serves the Ops console, chat shell and static assets", async () => {
+  const pool = { query: async () => ({ rows: [] }) } as unknown as Pool;
+  const { app } = createApp(pool, null);
+  try {
+    assert.equal((await app.inject({ method: "GET", url: "/" })).headers.location, "/ops");
+    const ops = await app.inject({ method: "GET", url: "/ops" });
+    assert.equal(ops.statusCode, 200);
+    assert.match(ops.body, /Operations overview/);
+    const chat = await app.inject({ method: "GET", url: "/chat/00000000-0000-4000-8000-000000000000" });
+    assert.equal(chat.statusCode, 200);
+    assert.match(chat.body, /Customer chat/);
+    for (const asset of ["/assets/app.css", "/assets/ops.js", "/assets/chat.js"]) {
+      assert.equal((await app.inject({ method: "GET", url: asset })).statusCode, 200, asset);
+    }
+  } finally { await app.close(); }
+});

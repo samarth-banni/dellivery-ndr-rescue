@@ -1,0 +1,53 @@
+const id = decodeURIComponent(location.pathname.split("/").pop());
+const form = document.getElementById("chat-form");
+const input = document.getElementById("chat-input");
+const messages = document.getElementById("chat-messages");
+const windowEl = document.getElementById("chat-window");
+const status = document.getElementById("chat-status");
+let sending = false;
+let lastSignature = "";
+function time(value) {
+  return new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+}
+function bubble(message) {
+  const box = document.createElement("div");
+  box.className = "bubble " + (message.role === "customer" ? "customer" : "agent");
+  const body = document.createElement("div"); body.textContent = message.text;
+  const stamp = document.createElement("small"); stamp.textContent = time(message.created_at);
+  box.append(body, stamp); return box;
+}
+async function load() {
+  const response = await fetch("/api/conversations/" + encodeURIComponent(id));
+  if (!response.ok) throw new Error("Conversation unavailable");
+  const data = await response.json();
+  const signature = JSON.stringify(data.messages);
+  if (signature !== lastSignature) {
+    const atBottom = windowEl.scrollHeight - windowEl.scrollTop - windowEl.clientHeight < 80;
+    messages.replaceChildren(...data.messages.map(bubble)); lastSignature = signature;
+    if (atBottom || sending) windowEl.scrollTop = windowEl.scrollHeight;
+  }
+  const text = data.state === "opted_out" ? "Opted out" : data.human_takeover ? "Operations team is assisting" :
+    ["resolved","closed"].includes(data.state) ? "Conversation complete" : "Delivery assistance";
+  status.replaceChildren();
+  const dot = document.createElement("i"); status.append(dot, document.createTextNode(" " + text));
+  input.disabled = data.state === "opted_out";
+  form.querySelector("button").disabled = input.disabled || sending;
+  input.placeholder = input.disabled ? "Messaging stopped" : "Type a message";
+}
+form.onsubmit = async event => {
+  event.preventDefault();
+  const text = input.value.trim();
+  if (!text || sending) return;
+  sending = true; form.querySelector("button").disabled = true;
+  status.textContent = "Processing message…";
+  try {
+    const response = await fetch("/api/conversations/" + encodeURIComponent(id) + "/messages", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text })
+    });
+    if (!response.ok) throw new Error("Could not send");
+    input.value = ""; await load();
+  } catch { status.textContent = "Message could not be sent. Please try again."; }
+  finally { sending = false; form.querySelector("button").disabled = input.disabled; input.focus(); }
+};
+load().catch(() => { status.textContent = "Conversation unavailable"; input.disabled = true; form.querySelector("button").disabled = true; });
+setInterval(() => { if (!sending) load().catch(() => { status.textContent = "Connection interrupted"; }); }, 4000);

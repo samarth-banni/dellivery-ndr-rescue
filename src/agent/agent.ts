@@ -15,6 +15,13 @@ export function startAgent(reason: string, preferred?: string | null) {
   return { state: { language, phase: "collecting" } as AgentState, text: say(language, key) };
 }
 
+function promptForReason(reason: string): "address" | "future" | "refused" | "cod" | "unreachable" {
+  return reason === "ADDRESS_ISSUE" ? "address" :
+    reason === "FUTURE_DELIVERY_REQUESTED" ? "future" :
+    reason === "CUSTOMER_REFUSED" ? "refused" :
+    reason === "COD_NOT_READY" ? "cod" : "unreachable";
+}
+
 function propose(state: AgentState, action: Action): TurnResult {
   const next: AgentState = { ...state, phase: "confirming", pending: action, outcome: undefined };
   const l = next.language;
@@ -38,6 +45,12 @@ export async function advanceAgent(previous: AgentState, text: string, context: 
   if (isAbuse(text)) {
     state = { language, phase: "closed", outcome: "close_politely" };
     return reply(say(language, "close"));
+  }
+  // Greetings and simple introductions are normal conversation. Re-ask the
+  // question for this NDR reason instead of recording an unrecognized handoff.
+  const greetingOrIntro = /^(?:(?:hi|hello|hey|vanakkam|नमस्ते|வணக்கம்)[.! ,।]*|(?:hi|hello|hey)?\s*(?:i am|i'm|this is|my name is)\s+[\p{L}][\p{L}'’-]{0,30}[.! ,।]*|(?:my name is|mera naam|என் பெயர்)\s+[\p{L}][\p{L}'’-]{0,30}[.! ,।]*)$/iu;
+  if (greetingOrIntro.test(text.trim())) {
+    return reply(say(language, promptForReason(context.reason)));
   }
   if (isOffTopic(text)) {
     state = { language, phase: "collecting", outcome: "redirect" };

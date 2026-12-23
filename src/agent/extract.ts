@@ -48,12 +48,34 @@ export function allowedDate(date: string, now: Date) {
 export function extractSchedule(text: string, now: Date): { date?: string; slot?: Slot } {
   const t = text.toLowerCase();
   let date: string | undefined;
+  const monthIndex: Record<string, number> = {
+    jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2, apr: 3, april: 3,
+    may: 4, jun: 5, june: 5, jul: 6, july: 6, aug: 7, august: 7, sep: 8, sept: 8,
+    september: 8, oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11
+  };
   const iso = t.match(/\b\d{4}-\d{2}-\d{2}\b/);
   if (iso) date = iso[0];
-  else if (/day after tomorrow|\bparso(?:n)?\b|परसों|परसो|நாளை மறுநாள்|மறுநாள்/u.test(t)) date = istDate(now, 2);
-  else if (/\btomorrow\b|\bkal\b|कल|நாளை/u.test(t)) date = istDate(now, 1);
-  else if (/\btoday\b|\baaj\b|आज|இன்று/u.test(t)) date = istDate(now);
   else {
+    const namedDate = t.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b|\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2})(?:st|nd|rd|th)?\b/u);
+    if (namedDate) {
+      const day = Number(namedDate[1] ?? namedDate[4]);
+      const month = monthIndex[namedDate[2] ?? namedDate[3]];
+      const today = istDate(now);
+      let year = Number(today.slice(0, 4));
+      let candidate = new Date(Date.UTC(year, month, day));
+      if (candidate.getUTCMonth() !== month || candidate.getUTCDate() !== day) candidate = new Date(NaN);
+      if (!Number.isNaN(candidate.getTime()) && candidate.toISOString().slice(0, 10) < today) {
+        year += 1;
+        candidate = new Date(Date.UTC(year, month, day));
+      }
+      if (!Number.isNaN(candidate.getTime()) && candidate.getUTCMonth() === month && candidate.getUTCDate() === day)
+        date = candidate.toISOString().slice(0, 10);
+    }
+  }
+  if (!date && /day after tomorrow|\bparso(?:n)?\b|परसों|परसो|நாளை மறுநாள்|மறுநாள்/u.test(t)) date = istDate(now, 2);
+  else if (!date && (/\btomorrow\b|\bkal\b|कल|நாளை/u.test(t))) date = istDate(now, 1);
+  else if (!date && (/\btoday\b|\baaj\b|आज|இன்று/u.test(t))) date = istDate(now);
+  else if (!date) {
     const days: RegExp[] = [
       /sunday|रविवार|ஞாயிறு/u, /monday|सोमवार|திங்கள்/u, /tuesday|मंगलवार|செவ்வாய்/u,
       /wednesday|बुधवार|புதன்/u, /thursday|गुरुवार|வியாழ/u, /friday|शुक्रवार|வெள்ளி/u,

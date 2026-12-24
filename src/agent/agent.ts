@@ -1,6 +1,7 @@
 import type { Action, AgentContext, AgentState, TurnResult } from "./types.ts";
 import { detectLanguage, preferredLanguage, say, shouldVerifyLanguage } from "./language.ts";
 import { orderSupportCategory } from "./order-support.ts";
+import { checkInLanguage } from "./courtesy.ts";
 import { applyPolicy, policyLanguage } from "./brand-policy.ts";
 import {
   allowedDate, asksPromise, dayOffset, extractAddress, extractSchedule, isAbuse,
@@ -44,6 +45,11 @@ async function decideTurn(previous: AgentState, text: string, context: AgentCont
   if (state.phase === "human") return reply("");
   if (state.phase === "write_pending") return reply("");
   if (state.phase === "closed") return reply("");
+  const checkIn = checkInLanguage(text);
+  if (checkIn) {
+    language = policyLanguage(checkIn, context.policy);
+    return { state: { ...previous, language }, text: say(language, "checkIn"), skipRewrite: true };
+  }
   const question = text.toLowerCase().trim().replace(/[?!.।]+$/u, "").trim();
   const identityReply = () => ({ state: { ...previous, language }, text: say(language, "identity"), skipRewrite: true });
   if (/^(?:(?:hi|hey|hello)[, ]+)?(?:who (?:are|r) (?:you|u)|who (?:am i (?:talking|speaking) to|is this)|(?:what is|what['’]s) (?:your|ur) (?:name|role)|what can (?:you|u) (?:do|help (?:me )?with)|are (?:you|u) (?:a bot|an assistant)|(?:aap|tum) (?:kaun|kon) (?:ho|hain)|आप कौन हैं|तुम कौन हो|நீங்கள் யார்|நீ யார்|neenga yaaru?)$/iu.test(question)) {
@@ -87,6 +93,9 @@ async function decideTurn(previous: AgentState, text: string, context: AgentCont
   if (state.phase === "resolved") {
     const category = orderSupportCategory(text);
     if (category) return { state, text: say(language, "handoff"), handoff: category, skipRewrite: true };
+    const social = await context.classify?.(text, language);
+    if (social === "identity") return identityReply();
+    if (social === "courtesy") return { state, text: say(language, "checkIn"), skipRewrite: true };
     return { state, text: say(language, "redirect"), skipRewrite: true };
   }
   if (context.verifyLanguage && shouldVerifyLanguage(text, language)) {
@@ -183,6 +192,7 @@ async function decideTurn(previous: AgentState, text: string, context: AgentCont
   if (context.classify) {
     const hint = await context.classify(text, language);
     if (hint === "identity") return identityReply();
+    if (hint === "courtesy") return { state: { ...previous, language }, text: say(language, "checkIn"), skipRewrite: true };
     if (hint === "order_support") {
       return { state: { language, phase: "collecting" }, text: say(language, "handoff"), handoff: "order_query" };
     }

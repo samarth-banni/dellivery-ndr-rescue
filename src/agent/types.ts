@@ -27,4 +27,4 @@ export type AgentContext = {
   classify?: (text: string, language: Language) => Promise<IntentHint | undefined>;
   verifyLanguage?: (text: string, local: Language) => Promise<Language | undefined>;
 };
-export type IntentHint = "reattempt" | "prepaid" | "rto" | "opt_out" | "close_politely" | "no_promise" | "redirect" | "order_support" | "identity";
+export type IntentHint = "reattempt" | "prepaid" | "rto" | "opt_out" | "close_politely" | "no_promise" | "redirect" | "order_support" | "identity" | "courtesy";

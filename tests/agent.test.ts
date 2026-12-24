@@ -7,6 +7,25 @@ import type { AgentContext } from "../src/agent/types.ts";
 
 const now = new Date("2026-12-21T06:00:00Z"); // Monday, IST
 
+test("social check-ins across languages preserve the shipment state", async () => {
+  const ctx = context("CUSTOMER_NOT_REACHABLE");
+  const initial = startAgent(ctx.reason).state;
+  const pending = (await advanceAgent(initial, "tomorrow morning", ctx)).state;
+  for (const state of [initial, pending, { ...initial, phase: "resolved" as const }]) {
+    for (const [text, language] of [["how are u","en"],["Hey, how r u doing?","en"],["hru 😊","en"],
+      ["How’s it going?","en"],["aap kaise ho","hinglish"],["आप कैसे हैं?","hi"],
+      ["நீங்க எப்படி இருக்கீங்க?","ta"],["eppadi irukkinga","ta"]] as const) {
+      const turn = await advanceAgent(state, text, ctx);
+      assert.equal(turn.text, say(language, "checkIn"), text);
+      assert.deepEqual(turn.state, { ...state, language });
+      assert.equal(turn.action, undefined);
+      assert.equal(turn.handoff, undefined);
+    }
+  }
+  const mixed = await advanceAgent(initial, "Hey, how are you? Please deliver tomorrow morning", ctx);
+  assert.equal(mixed.state.pending?.kind, "reattempt");
+});
+
 test("the assistant introduces itself without reopening or confirming a shipment", async () => {
   const ctx = context("CUSTOMER_NOT_REACHABLE");
   const proposal = await advanceAgent(startAgent(ctx.reason).state, "tomorrow morning", ctx);

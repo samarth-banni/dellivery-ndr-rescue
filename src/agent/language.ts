@@ -99,6 +99,7 @@ export function preferredLanguage(value?: string | null): Language {
 const messages = {
   en: {
     greeting: "Hi! How can I help with your delivery?",
+    checkIn: "I’m doing well, thanks for asking! 👋",
     identity: "I’m Dellivery Assist, the delivery assistant for this shipment. I can help arrange another delivery attempt or correct your address.",
     introGreeting: "Hi {name} 👋 How can I help with your delivery?",
     thanks: "You’re welcome! Let me know if you still need help with the delivery.",
@@ -128,6 +129,7 @@ const messages = {
   },
   hinglish: {
     greeting: "Hi! Delivery mein kaise madad karun?",
+    checkIn: "Main theek hoon, poochhne ke liye shukriya! 👋",
     identity: "Main Dellivery Assist hoon, is shipment ka delivery assistant. Main dobara delivery arrange karne ya address theek karne mein madad kar sakta hoon.",
     introGreeting: "Hi {name} 👋 Delivery mein kaise madad karun?",
     thanks: "Koi baat nahi! Delivery ke liye aur madad chahiye toh bata dein.",
@@ -157,6 +159,7 @@ const messages = {
   },
   hi: {
     greeting: "नमस्ते! डिलीवरी में कैसे मदद करूँ?",
+    checkIn: "मैं ठीक हूँ, पूछने के लिए शुक्रिया! 👋",
     identity: "मैं डेलिवरी असिस्ट हूँ, इस पार्सल का डिलीवरी सहायक। मैं दोबारा डिलीवरी तय करने या पता ठीक करने में आपकी मदद कर सकता हूँ।",
     introGreeting: "नमस्ते {name} 👋 डिलीवरी में कैसे मदद करूँ?",
     thanks: "कोई बात नहीं! डिलीवरी में और मदद चाहिए तो बताइए।",
@@ -186,6 +189,7 @@ const messages = {
   },
   ta: {
     greeting: "வணக்கம்! டெலிவரிக்கு எப்படி உதவலாம்?",
+    checkIn: "நன்றாக இருக்கிறேன், கேட்டதற்கு நன்றி! 👋",
     identity: "நான் டெலிவரி அசிஸ்ட், இந்தப் பார்சலுக்கான உதவியாளர். மீண்டும் டெலிவரி செய்ய நேரம் தேர்வு செய்யவும் முகவரியைத் திருத்தவும் உதவ முடியும்.",
     introGreeting: "வணக்கம் {name} 👋 டெலிவரிக்கு எப்படி உதவலாம்?",
     thanks: "பரவாயில்லை! டெலிவரிக்கு மேலும் உதவி தேவைப்பட்டால் சொல்லுங்கள்.",

@@ -8,6 +8,18 @@ const context = {
   checkPincode: async () => false
 };
 
+test("unrelated messages get the scope reply without a support ticket or shipment action", async () => {
+  for (const phase of ["collecting", "resolved"] as const) {
+    for (const text of ["write a letter to my girlfriend", "what is photosynthesis?", "write a letter for tomorrow morning"]) {
+      const turn = await advanceAgent({ language: "en", phase }, text, context);
+      assert.match(turn.text, /only help with delivery/);
+      assert.equal(turn.state.phase, phase);
+      assert.equal(turn.action, undefined);
+      assert.equal(turn.handoff, undefined);
+    }
+  }
+});
+
 test("order issues are logged without pausing the delivery flow", async () => {
   for (const [text, category] of [
     ["My order arrived damaged", "damaged_item"],

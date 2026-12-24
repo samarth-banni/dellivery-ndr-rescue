@@ -77,7 +77,11 @@ async function decideTurn(previous: AgentState, text: string, context: AgentCont
     if (state.phase !== "resolved") state = { language, phase: "collecting", outcome: "redirect" };
     return { ...reply(say(language, "redirect")), skipRewrite: true };
   }
-  if (state.phase === "resolved") return reply("");
+  if (state.phase === "resolved") {
+    const category = orderSupportCategory(text);
+    if (category) return { state, text: say(language, "handoff"), handoff: category, skipRewrite: true };
+    return { state, text: say(language, "redirect"), skipRewrite: true };
+  }
   if (context.verifyLanguage && shouldVerifyLanguage(text, language)) {
     try {
       language = policyLanguage(await context.verifyLanguage(text, language) ?? language, context.policy);
@@ -146,6 +150,14 @@ async function decideTurn(previous: AgentState, text: string, context: AgentCont
   }
 
   if (schedule.date || schedule.slot) {
+    // A date can be incidental to a different request. For a longer English
+    // sentence without shipment vocabulary, require evidence of scheduling.
+    const ambiguous = language === "en" && text.trim().split(/\s+/u).length >= 5 &&
+      !/\b(deliver\w*|parcel|order|shipment|reschedule|attempt|slot|come|bring|available|home|receive)\b/iu.test(text) &&
+      !/(?:^|[.!?]\s+)(?:please\s+)?(?:today|tomorrow|day after tomorrow|\d)/iu.test(text.trim());
+    if (ambiguous && await context.classify?.(text, language) !== "reattempt") {
+      return { state: { language, phase: "collecting", outcome: "redirect" }, text: say(language, "redirect"), skipRewrite: true };
+    }
     const partial = { ...state.partial, ...schedule };
     state = { ...state, phase: "collecting", partial, outcome: undefined };
     if (partial.date && !allowedDate(partial.date, context.now)) return reply(say(language, "date"));
@@ -160,8 +172,15 @@ async function decideTurn(previous: AgentState, text: string, context: AgentCont
   if (/^(?:(?:hi|hello)[, ]+)?(?:help(?: me)?|what happened|what is the (?:issue|problem)|why did delivery fail|kya hua|क्या हुआ|என்ன ஆச்சு|enna aachu)[?.! ]*$/iu.test(text.trim())) {
     return reply(say(language, reasonPrompt[context.reason as keyof typeof reasonPrompt] ?? "details"));
   }
-  if (context.classify && context.reason !== "ADDRESS_ISSUE") {
+  const mentionsOrder = /\b(?:orders?|delivery|deliver|courier|parcel|shipment|tracking|address|package|pincode|cashless|payment|prepaid|upi|refund|item|product)\b|ऑर्डर|डिलीवरी|पार्सल|भुगतान|ஆர்டர்|டெலிவரி|பார்சல்|முகவரி/iu.test(text);
+  if (context.classify) {
     const hint = await context.classify(text, language);
+    if (hint === "order_support") {
+      return { state: { language, phase: "collecting" }, text: say(language, "handoff"), handoff: "order_query" };
+    }
+    if (hint === "redirect") {
+      return { state: { language, phase: "collecting", outcome: "redirect" }, text: say(language, "redirect"), skipRewrite: true };
+    }
     if (hint === "prepaid" && /\b(pay|payment|prepaid|cashless|upi|online)\b|भुगतान|பணம்/iu.test(text))
       return propose(state, { kind: "payment-mode" });
     if (hint === "rto" && /\b(return|cancel|send back|wapas)\b|वापस|रद्द|திருப்பி/iu.test(text))
@@ -182,7 +201,8 @@ async function decideTurn(previous: AgentState, text: string, context: AgentCont
     }
   }
   state = { language, phase: "collecting", outcome: "redirect" };
-  return { state, text: say(language, "handoff"), handoff: "unrecognized" };
+  if (mentionsOrder) return { state, text: say(language, "handoff"), handoff: "unrecognized" };
+  return { state, text: say(language, "redirect"), skipRewrite: true };
 }
 
 export function finishAction(state: AgentState, action: Action, success: boolean): TurnResult {

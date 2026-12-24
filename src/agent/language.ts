@@ -97,7 +97,8 @@ export function preferredLanguage(value?: string | null): Language {
 
 const messages = {
   en: {
-    greeting: "👋",
+    greeting: "Hi! How can I help with your delivery?",
+    introGreeting: "Hi {name} 👋 How can I help with your delivery?",
     thanks: "You’re welcome! Let me know if you still need help with the delivery.",
     goodbye: "Goodbye! If you still need help with the delivery, reply here.",
     unreachable: "We couldn’t complete your delivery. Which day and slot works for you: morning, afternoon or evening?",
@@ -124,7 +125,8 @@ const messages = {
     reminder: "Just checking whether you still need help with your delivery. Please reply when convenient."
   },
   hinglish: {
-    greeting: "👋",
+    greeting: "Hi! Delivery mein kaise madad karun?",
+    introGreeting: "Hi {name} 👋 Delivery mein kaise madad karun?",
     thanks: "Koi baat nahi! Delivery ke liye aur madad chahiye toh bata dein.",
     goodbye: "Theek hai, bye! Delivery ke liye madad chahiye toh yahin message karein.",
     unreachable: "Aapki delivery complete nahi ho paayi. Kis din aur kis slot mein aayein, subah, dopahar ya shaam?",
@@ -151,7 +153,8 @@ const messages = {
     reminder: "Delivery ke liye madad chahiye toh jab convenient ho reply kar dein."
   },
   hi: {
-    greeting: "👋",
+    greeting: "नमस्ते! डिलीवरी में कैसे मदद करूँ?",
+    introGreeting: "नमस्ते {name} 👋 डिलीवरी में कैसे मदद करूँ?",
     thanks: "कोई बात नहीं! डिलीवरी में और मदद चाहिए तो बताइए।",
     goodbye: "ठीक है, नमस्ते! डिलीवरी में मदद चाहिए तो यहाँ संदेश भेजें।",
     unreachable: "आपकी डिलीवरी पूरी नहीं हो सकी। किस दिन और किस समय आएँ, सुबह, दोपहर या शाम?",
@@ -178,7 +181,8 @@ const messages = {
     reminder: "डिलीवरी में मदद चाहिए तो सुविधानुसार जवाब दीजिए।"
   },
   ta: {
-    greeting: "👋",
+    greeting: "வணக்கம்! டெலிவரிக்கு எப்படி உதவலாம்?",
+    introGreeting: "வணக்கம் {name} 👋 டெலிவரிக்கு எப்படி உதவலாம்?",
     thanks: "பரவாயில்லை! டெலிவரிக்கு மேலும் உதவி தேவைப்பட்டால் சொல்லுங்கள்.",
     goodbye: "சரி, வணக்கம்! டெலிவரிக்கு உதவி தேவைப்பட்டால் இங்கே செய்தி அனுப்புங்கள்.",
     unreachable: "உங்கள் டெலிவரியை முடிக்க முடியவில்லை. எந்த நாள், காலை, மதியம் அல்லது மாலை நேரம் உங்களுக்கு வசதியாக இருக்கும்?",

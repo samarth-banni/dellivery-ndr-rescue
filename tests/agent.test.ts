@@ -89,14 +89,17 @@ test("unrelated weather questions do not leave a delivery date behind", async ()
   }
 });
 
-test("first prompt does not guess a language greeting", () => {
-  assert.doesNotMatch(startAgent("COD_NOT_READY").text, /^Hi!/);
-  assert.match(startAgent("COD_NOT_READY", "ta").text, /பணம்/);
+test("first contact is a language-neutral greeting without delivery details", () => {
+  for (const reason of ["COD_NOT_READY", "CUSTOMER_NOT_REACHABLE", "ADDRESS_ISSUE", "CUSTOMER_REFUSED"]) {
+    assert.equal(startAgent(reason).text, "👋");
+    assert.equal(startAgent(reason, "hi").text, "👋");
+    assert.equal(startAgent(reason, "ta").text, "👋");
+  }
 });
 
 test("standalone greetings, introductions, thanks and goodbyes use hard-coded replies", async () => {
   for (const [text, key] of [
-    ["hi", "greeting"], ["hello", "greeting"], ["I am Samarth", "greeting"], ["I'm Samarth", "greeting"],
+    ["hi", "greeting"], ["hello", "greeting"],
     ["thank you", "thanks"], ["thanks", "thanks"], ["bye", "goodbye"], ["goodbye", "goodbye"]
   ] as const) {
     let classifyCalls = 0;
@@ -113,7 +116,14 @@ test("standalone greetings, introductions, thanks and goodbyes use hard-coded re
     assert.equal(classifyCalls, 0, text);
     assert.equal(verifyCalls, 0, text);
   }
-  assert.equal((await advanceAgent(startAgent("CUSTOMER_NOT_REACHABLE").state, "வணக்கம்", context("CUSTOMER_NOT_REACHABLE"))).text, "👋");
+  const named = await advanceAgent(startAgent("CUSTOMER_NOT_REACHABLE").state, "I am Samarth", context("CUSTOMER_NOT_REACHABLE"));
+  assert.equal(named.text, "Hi Samarth 👋 How can I help with your delivery?");
+  assert.equal(named.skipRewrite, true);
+  const namedShort = await advanceAgent(startAgent("CUSTOMER_NOT_REACHABLE").state, "I'm Samarth", context("CUSTOMER_NOT_REACHABLE"));
+  assert.equal(namedShort.text, "Hi Samarth 👋 How can I help with your delivery?");
+  const TamilName = await advanceAgent(startAgent("CUSTOMER_NOT_REACHABLE").state, "என் பெயர் சமர்த்", context("CUSTOMER_NOT_REACHABLE"));
+  assert.equal(TamilName.text, "வணக்கம் சமர்த் 👋 டெலிவரிக்கு எப்படி உதவலாம்?");
+  assert.match((await advanceAgent(startAgent("CUSTOMER_NOT_REACHABLE").state, "வணக்கம்", context("CUSTOMER_NOT_REACHABLE"))).text, /வணக்கம்/);
   assert.match((await advanceAgent(startAgent("CUSTOMER_NOT_REACHABLE").state, "நன்றி", context("CUSTOMER_NOT_REACHABLE"))).text, /பரவாயில்லை/);
 });
 

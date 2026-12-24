@@ -8,11 +8,9 @@ import {
 
 export function startAgent(reason: string, preferred?: string | null) {
   const language = preferredLanguage(preferred);
-  const key = reason === "ADDRESS_ISSUE" ? "address" :
-    reason === "FUTURE_DELIVERY_REQUESTED" ? "future" :
-    reason === "CUSTOMER_REFUSED" ? "refused" :
-    reason === "COD_NOT_READY" ? "cod" : "unreachable";
-  return { state: { language, phase: "collecting" } as AgentState, text: say(language, key) };
+  // The initial language is unknown, so open with a neutral greeting only.
+  // The TMS reason remains in conversation context and guides the next turn.
+  return { state: { language, phase: "collecting" } as AgentState, text: "👋" };
 }
 
 function propose(state: AgentState, action: Action): TurnResult {
@@ -42,8 +40,12 @@ export async function advanceAgent(previous: AgentState, text: string, context: 
   // Keep short courtesies local and hard-coded; only a standalone greeting
   // uses this path, so a greeting plus a delivery issue reaches intent handling.
   const standaloneGreeting = /^(?:hi|hi there|hello|hello there|hey|hey there|howdy|good morning|good afternoon|good evening|vanakkam|namaste|नमस्ते|नमस्कार|வணக்கம்)[.! ,।]*$/iu;
-  const introduction = /^(?:(?:hi|hello|hey)?\s*(?:i am|i'm|this is|my name is)\s+[\p{L}][\p{L}'’-]{0,30}|(?:my name is|mera naam|என் பெயர்)\s+[\p{L}][\p{L}'’-]{0,30})[.! ,।]*$/iu;
-  if (standaloneGreeting.test(text.trim()) || introduction.test(text.trim())) {
+  const introduction = text.trim().match(/^(?:(?:hi|hello|hey)\s+)?(?:i am|i'm|this is|my name is)\s+([\p{L}][\p{L}\p{M}'’-]{0,30}(?:\s+[\p{L}][\p{L}\p{M}'’-]{0,30})?)[.! ,।]*$|^(?:my name is|mera naam|मेरा नाम|என் பெயர்)\s+([\p{L}][\p{L}\p{M}'’-]{0,30}(?:\s+[\p{L}][\p{L}\p{M}'’-]{0,30})?)(?:\s+(?:hai|है))?[.! ,।]*$/iu);
+  if (introduction) {
+    const name = introduction[1] ?? introduction[2];
+    return { ...reply(say(language, "introGreeting", { name })), skipRewrite: true };
+  }
+  if (standaloneGreeting.test(text.trim())) {
     return { ...reply(say(language, "greeting")), skipRewrite: true };
   }
   if (/^(?:thanks|thanks a lot|thank you|thank you so much|thank u|thankyou|thx|shukriya|dhanyavaad|धन्यवाद|शुक्रिया|நன்றி|ரொம்ப நன்றி|nandri|romba nandri)[.! ,।]*$/iu.test(text.trim())) {

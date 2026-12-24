@@ -96,7 +96,7 @@ export class ConversationService {
         return { conversation_id: existing.rows[0].id as string, messages: [] };
       }
       const id: string = inserted.rows[0].id;
-      const text = opted.rowCount ? "" : await this.rewriteReply(db, id, initial.text, initial.state.language);
+      const text = opted.rowCount ? "" : initial.text;
       await message(db, id, "agent", text);
       await timeline(db, ndr.ndr_id, opted.rowCount ? "contact_suppressed" : "customer_contacted", { conversation_id: id });
       await db.query("COMMIT");

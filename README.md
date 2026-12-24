@@ -56,8 +56,9 @@ Gemini may rephrase an approved customer reply. It cannot choose shipment
 actions or write to the TMS. It returns three wording candidates; the agent
 ranks candidates against the approved reply and rejects added claims or unsafe
 content. If none pass, the approved deterministic reply is used. Greetings,
-thanks and goodbyes use hard-coded localized replies. The initial message is
-based on the TMS failure reason and does not guess a greeting language.
+thanks and goodbyes use hard-coded localized replies. The initial message is a
+language-neutral wave; after the customer responds, the TMS failure reason
+guides the delivery conversation in the detected language.
 
 See [Day 3](docs/day-3.md) for durable writes and
 [Day 4](docs/day-4.md) for chat and Ops metrics.

@@ -51,7 +51,7 @@ try {
   const startUpdate = { update_id: updateIds[0], message: { text: `/start ${token}`, chat: { id: Number(chatId) } } };
   const started = await app.inject({ method: "POST", url: "/api/telegram/webhook", headers, payload: startUpdate });
   assert.equal(started.statusCode, 200);
-  assert.match(sent.at(-1)?.text ?? "", /couldn’t complete your delivery/i);
+  assert.equal(sent.at(-1)?.text, "👋");
   const sentAfterStart = sent.length;
   await app.inject({ method: "POST", url: "/api/telegram/webhook", headers, payload: startUpdate });
   assert.equal(sent.length, sentAfterStart, "a repeated Telegram update must not send twice");
@@ -65,7 +65,7 @@ try {
     update_id: updateIds[1], message: { text: "hi", chat: { id: Number(chatId) } }
   } });
   assert.equal(hello.statusCode, 200);
-  assert.equal(sent.at(-1)?.text, "👋");
+  assert.equal(sent.at(-1)?.text, "Hi! How can I help with your delivery?");
   const actions = await pool.query("SELECT count(*)::int AS count FROM action_intents WHERE ndr_id=$1", [id]);
   assert.equal(actions.rows[0].count, 0, "a greeting must not create a TMS action");
 

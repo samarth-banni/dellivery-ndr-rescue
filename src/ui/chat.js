@@ -36,6 +36,9 @@ async function load() {
   const response = await fetch(conversationApi + encodeURIComponent(id));
   if (!response.ok) throw new Error("Conversation unavailable");
   const data = await response.json();
+  document.getElementById("chat-disclosure").textContent = data.human_takeover
+    ? "The operations team is handling this chat."
+    : "Dellivery Assist is an AI assistant.";
   const awb = data.awb?.trim() || "";
   const tracking = awb.length > 4 ? "Tracking ending in " + awb.slice(-4) : "";
   parcel.textContent = [data.brand?.trim(), tracking].filter(Boolean).join(" · ");

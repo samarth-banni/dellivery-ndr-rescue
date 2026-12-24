@@ -1,6 +1,7 @@
 import type { Action, AgentContext, AgentState, TurnResult } from "./types.ts";
 import { detectLanguage, preferredLanguage, say, shouldVerifyLanguage } from "./language.ts";
 import { orderSupportCategory } from "./order-support.ts";
+import { applyPolicy, policyLanguage } from "./brand-policy.ts";
 import {
   allowedDate, asksPromise, dayOffset, extractAddress, extractSchedule, isAbuse,
   isConfirmation, isNegative, isOffTopic, isOptOut, rejectsSchedule, wantsPrepaid, wantsRto
@@ -28,7 +29,11 @@ function propose(state: AgentState, action: Action): TurnResult {
 }
 
 export async function advanceAgent(previous: AgentState, text: string, context: AgentContext): Promise<TurnResult> {
-  let language = detectLanguage(text.trim(), previous.language);
+  return applyPolicy(await decideTurn(previous, text, context), context.policy);
+}
+
+async function decideTurn(previous: AgentState, text: string, context: AgentContext): Promise<TurnResult> {
+  let language = policyLanguage(detectLanguage(text.trim(), previous.language), context.policy);
   let state: AgentState = { ...previous, language };
   const reply = (message: string): TurnResult => ({ state, text: message });
   if (state.phase === "opted_out") return reply("");
@@ -75,7 +80,7 @@ export async function advanceAgent(previous: AgentState, text: string, context: 
   }
   if (context.verifyLanguage && shouldVerifyLanguage(text, language)) {
     try {
-      language = await context.verifyLanguage(text, language) ?? language;
+      language = policyLanguage(await context.verifyLanguage(text, language) ?? language, context.policy);
     } catch {
       // Keep the local result if the verifier is unavailable.
     }

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { pool } from "../db/pool.ts";
 import { createApp } from "../app.ts";
 import { ConversationService } from "../agent/service.ts";
+import { processReminders } from "../agent/reminders.ts";
 import type { Ndr } from "../tms/types.ts";
 import type { TmsClient } from "../tms/client.ts";
 
@@ -24,6 +25,15 @@ try {
   const list = await app.inject({ method: "GET", url: `/api/ops/shipments?brand=${id}` });
   assert.equal(list.statusCode, 200);
   assert.equal(list.json().total, 1);
+  for (let tick = 0; tick < 2; tick++) {
+    await pool.query("UPDATE conversations SET reminder_due_at=now()-interval '1 minute' WHERE id=$1", [conversation]);
+    assert.equal(await processReminders(pool, conversation), 1);
+  }
+  assert.equal(await processReminders(pool, conversation), 0);
+  const silent = await app.inject({ method: "GET", url: `/api/conversations/${conversation}` });
+  assert.equal(silent.json().state, "human");
+  assert.equal(silent.json().human_takeover, true);
+  assert.equal(silent.json().messages.length, 2, "one opening and exactly one reminder");
   const take = await app.inject({ method: "POST", url: `/api/ops/conversations/${conversation}/takeover`, payload: { enabled: true } });
   assert.equal(take.json().state, "human");
   const human = await app.inject({ method: "POST", url: `/api/ops/conversations/${conversation}/messages`, payload: { text: "Our team is assisting." } });

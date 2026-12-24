@@ -13,7 +13,8 @@ The local web UI is served by Fastify:
 - **Resolved** counts completed agent workflows.
 - **Rescued** counts TMS-observed delivered shipments with a confirmed reattempt, address or prepaid request.
 - **Rescue rate** is delivered divided by confirmed rescue requests. Unobserved TMS status remains unverified.
-- **Time to resolve** is the median from conversation creation to resolved timestamp.
+- **Time to resolve** is the median from the TMS failed-attempt timestamp to the recorded resolution.
+- **Estimated cost per rescue** divides contacted conversations × `OPS_COST_PER_CONTACT_INR` by observed delivered rescues. A missing cost or denominator displays a dash.
 
 The server checks up to three eligible shipments each minute. Unsuccessful
 observations do not update the last known result.
@@ -48,7 +49,5 @@ pnpm.cmd run test:handoff
 pnpm.cmd run eval
 ```
 
-The customer channel here is a browser pilot, not a WhatsApp or Telegram
-integration. Before production deployment, Day 5 still needs an agreed
-customer-access plan and a Gemini API key configured for production.
+The customer channel is a WhatsApp-style web chat. The optional Telegram adapter uses the same conversation service and has a local test with a simulated Telegram API.
 Automated team notifications for order support are not configured.

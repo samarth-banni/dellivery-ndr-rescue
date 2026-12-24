@@ -19,6 +19,7 @@ export type AgentState = {
 };
 export type TurnResult = { state: AgentState; text: string; action?: Action; handoff?: SupportCategory; skipRewrite?: boolean };
 export type AgentContext = {
+  policy?: import("./brand-policy.ts").BrandPolicy;
   reason: string;
   city: string;
   now: Date;

@@ -9,6 +9,7 @@ import { createGeminiClassifier } from "./gemini.ts";
 import { createGeminiLanguageVerifier } from "./gemini-language.ts";
 import { createGeminiReply } from "./gemini-reply.ts";
 import { maskedIntentText } from "./gemini.ts";
+import { readPolicies, policyLanguage } from "./brand-policy.ts";
 import type { AgentState } from "./types.ts";
 import { queueAction, sendIntent, recoverWrites } from "./writeback.ts";
 
@@ -25,6 +26,7 @@ async function persistState(db: PoolClient, id: string, state: AgentState) {
 }
 
 export class ConversationService {
+  private policies = readPolicies(process.env.BRAND_POLICIES_JSON);
   private pool: Pool;
   private clients = new Map<string, TmsClient>();
   private normalTms?: TmsClient;
@@ -81,6 +83,7 @@ export class ConversationService {
     const identity = ndr.customer.phone?.replace(/\D/g, "") || ndr.awb;
     const contact = createHmac("sha256", key).update(identity).digest("hex");
     const initial = startAgent(ndr.reason_code, ndr.customer.preferred_language);
+    initial.state.language = policyLanguage(initial.state.language, this.policies.get(ndr.brand));
     const db = await this.pool.connect();
     try {
       await db.query("BEGIN");
@@ -127,7 +130,7 @@ export class ConversationService {
       ndrLock = row.ndr_id;
       await db.query("SELECT pg_advisory_lock(hashtextextended($1,2))", [row.contact_ref]);
       contactLock = row.contact_ref;
-      row = (await db.query(`SELECT c.*, n.awb, n.reason_code, n.city FROM conversations c
+      row = (await db.query(`SELECT c.*, n.awb, n.brand, n.reason_code, n.city FROM conversations c
         JOIN ndr_events n ON n.ndr_id=c.ndr_id WHERE c.id=$1`, [id])).rows[0];
       const state = row.context as AgentState;
       const suppressed = await db.query("SELECT 1 FROM opt_outs WHERE contact_ref=$1", [row.contact_ref]);
@@ -136,7 +139,8 @@ export class ConversationService {
       await message(db, id, "customer", text);
       await timeline(db, row.ndr_id, "customer_message", { conversation_id: id });
       const result = await advanceAgent(state, text, {
-          reason: row.reason_code, city: row.city, now: new Date(), classify: this.classify, verifyLanguage: this.verifyLanguage,
+        reason: row.reason_code, city: row.city, policy: this.policies.get(row.brand),
+        now: new Date(), classify: this.classify, verifyLanguage: this.verifyLanguage,
         checkPincode: async pin => {
           try {
             const result = await tms.pincode(pin) as { valid?: boolean; serviceable?: boolean };
@@ -150,7 +154,7 @@ export class ConversationService {
       let reply = result.text;
       let next = result.state;
       if (result.handoff) {
-        reply = await this.rewriteReply(db, id, reply, next.language);
+        if (!result.skipRewrite) reply = await this.rewriteReply(db, id, reply, next.language);
         await db.query("BEGIN");
         try {
           await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,2))", [row.contact_ref]);

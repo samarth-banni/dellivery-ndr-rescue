@@ -6,6 +6,7 @@ const input = document.getElementById("chat-input");
 const messages = document.getElementById("chat-messages");
 const windowEl = document.getElementById("chat-window");
 const status = document.getElementById("chat-status");
+const parcel = document.getElementById("parcel-reference");
 let sending = false;
 let lastSignature = "";
 function time(value) {
@@ -35,6 +36,10 @@ async function load() {
   const response = await fetch(conversationApi + encodeURIComponent(id));
   if (!response.ok) throw new Error("Conversation unavailable");
   const data = await response.json();
+  const awb = data.awb?.trim() || "";
+  const tracking = awb.length > 4 ? "Tracking ending in " + awb.slice(-4) : "";
+  parcel.textContent = [data.brand?.trim(), tracking].filter(Boolean).join(" · ");
+  parcel.hidden = !parcel.textContent;
   const signature = JSON.stringify(data.messages);
   if (signature !== lastSignature) {
     const atBottom = windowEl.scrollHeight - windowEl.scrollTop - windowEl.clientHeight < 80;

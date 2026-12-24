@@ -73,11 +73,11 @@ async function decideTurn(previous: AgentState, text: string, context: AgentCont
     if (state.phase === "confirming") state = { language, phase: "collecting" };
     return { ...reply(say(language, "goodbye")), skipRewrite: true };
   }
-  if (state.phase === "resolved") return reply("");
   if (isOffTopic(text)) {
-    state = { language, phase: "collecting", outcome: "redirect" };
-    return reply(say(language, "redirect"));
+    if (state.phase !== "resolved") state = { language, phase: "collecting", outcome: "redirect" };
+    return { ...reply(say(language, "redirect")), skipRewrite: true };
   }
+  if (state.phase === "resolved") return reply("");
   if (context.verifyLanguage && shouldVerifyLanguage(text, language)) {
     try {
       language = policyLanguage(await context.verifyLanguage(text, language) ?? language, context.policy);

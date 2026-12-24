@@ -6,6 +6,18 @@ import { say } from "../src/agent/language.ts";
 import type { AgentContext } from "../src/agent/types.ts";
 
 const now = new Date("2026-12-21T06:00:00Z"); // Monday, IST
+
+test("coding requests receive a scope reply even after resolution", async () => {
+  for (const phase of ["collecting", "resolved"] as const) {
+    const turn = await advanceAgent({ phase, language: "en", outcome: phase === "resolved" ? "reattempt" : undefined },
+      "complete the code of binary search", context("CUSTOMER_NOT_REACHABLE"));
+    assert.equal(turn.text, say("en", "redirect"));
+    assert.equal(turn.state.phase, phase);
+    assert.equal(turn.state.outcome, phase === "resolved" ? "reattempt" : "redirect");
+    assert.equal(turn.action, undefined);
+    assert.equal(turn.handoff, undefined);
+  }
+});
 const context = (reason: string): AgentContext => ({
   reason, city: "Pune", now, checkPincode: async pin => pin === "411001"
 });

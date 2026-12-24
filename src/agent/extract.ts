@@ -12,6 +12,7 @@ export function asksPromise(t: string) {
   return /\b(discount|refund|free delivery|chhoot|chut)\b|छूट|रिफंड|मुफ़्त|தள்ளுபடி|பணத்தை திருப்பி/iu.test(t);
 }
 export function isOffTopic(t: string) {
+  if (/\b(?:complete|finish|debug|implement|explain|fix)\s+(?:(?:the|this|my|a)\s+)?(?:code|function|algorithm|program|binary search)\b/iu.test(t)) return true;
   return /\b(cricket|match|score|football|weather|recommend (?:a |an )?(?:good )?phone|accha phone|good phone)\b|\b(?:write|compose|generate|create|give me)\b.{0,35}\b(?:poem|poetry|code|program|essay|story|joke|song)\b|\b(?:poem|poetry|write code|coding question)\b|कविता|कोड लिख|मैच|क्रिकेट|आज का स्कोर|मौसम|கவிதை|கோடு எழுத|மேட்ச்|கிரிக்கெட்|வானிலை/iu.test(t);
 }
 // A rejected time must never become a proposal that a later "yes" can confirm.

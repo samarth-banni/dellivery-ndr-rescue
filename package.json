@@ -17,6 +17,7 @@
     "test:telegram": "node --env-file-if-exists=.env src/telegram/check.ts",
     "test:ops": "node --env-file-if-exists=.env src/ops/check.ts",
     "eval": "node src/agent/evaluate.ts",
+    "eval:language": "node src/agent/evaluate-language.ts",
     "test": "node --test",
     "typecheck": "tsc --noEmit"
   },

@@ -13,6 +13,11 @@ export function startAgent(reason: string, preferred?: string | null) {
   return { state: { language, phase: "collecting" } as AgentState, text: "👋" };
 }
 
+const reasonPrompt = {
+  CUSTOMER_NOT_REACHABLE: "unreachable", FUTURE_DELIVERY_REQUESTED: "future",
+  ADDRESS_ISSUE: "address", COD_NOT_READY: "cod", CUSTOMER_REFUSED: "refused"
+} as const;
+
 function propose(state: AgentState, action: Action): TurnResult {
   const next: AgentState = { ...state, phase: "confirming", pending: action, outcome: undefined };
   const l = next.language;
@@ -33,6 +38,7 @@ export async function advanceAgent(previous: AgentState, text: string, context: 
   }
   if (state.phase === "human") return reply("");
   if (state.phase === "write_pending") return reply("");
+  if (state.phase === "closed") return reply("");
   if (isAbuse(text)) {
     state = { language, phase: "closed", outcome: "close_politely" };
     return reply(say(language, "close"));
@@ -41,20 +47,28 @@ export async function advanceAgent(previous: AgentState, text: string, context: 
   // uses this path, so a greeting plus a delivery issue reaches intent handling.
   const standaloneGreeting = /^(?:hi|hi there|hello|hello there|hey|hey there|howdy|good morning|good afternoon|good evening|vanakkam|namaste|नमस्ते|नमस्कार|வணக்கம்)[.! ,।]*$/iu;
   const introduction = text.trim().match(/^(?:(?:hi|hello|hey)\s+)?(?:i am|i'm|this is|my name is)\s+([\p{L}][\p{L}\p{M}'’-]{0,30}(?:\s+[\p{L}][\p{L}\p{M}'’-]{0,30})?)[.! ,।]*$|^(?:my name is|mera naam|मेरा नाम|என் பெயர்)\s+([\p{L}][\p{L}\p{M}'’-]{0,30}(?:\s+[\p{L}][\p{L}\p{M}'’-]{0,30})?)(?:\s+(?:hai|है))?[.! ,।]*$/iu);
-  if (introduction) {
+  if (introduction && !/\b(?:busy|available|home|away|waiting|not|ready|free|here|tomorrow|today|unavailable|paying)\b/i.test(introduction[1] ?? "")) {
     const name = introduction[1] ?? introduction[2];
     return { ...reply(say(language, "introGreeting", { name })), skipRewrite: true };
   }
   if (standaloneGreeting.test(text.trim())) {
+    if (state.phase === "confirming" && state.pending) {
+      return { ...propose(state, state.pending), skipRewrite: true };
+    }
+    if (state.phase === "collecting" && state.greeted) {
+      return { ...reply(say(language, reasonPrompt[context.reason as keyof typeof reasonPrompt] ?? "details")), skipRewrite: true };
+    }
+    state = { ...state, greeted: true };
     return { ...reply(say(language, "greeting")), skipRewrite: true };
   }
   if (/^(?:thanks|thanks a lot|thank you|thank you so much|thank u|thankyou|thx|shukriya|dhanyavaad|धन्यवाद|शुक्रिया|நன்றி|ரொம்ப நன்றி|nandri|romba nandri)[.! ,।]*$/iu.test(text.trim())) {
     return { ...reply(say(language, "thanks")), skipRewrite: true };
   }
   if (/^(?:bye|bye bye|goodbye|good bye|see you|take care|போய் வருகிறேன்|போயிட்டு வரேன்|பிரியாவிடை|अलविदा|फिर मिलेंगे|चलता हूँ|चलती हूँ)[.! ,।]*$/iu.test(text.trim())) {
+    if (state.phase === "confirming") state = { language, phase: "collecting" };
     return { ...reply(say(language, "goodbye")), skipRewrite: true };
   }
-  if (state.phase === "resolved" || state.phase === "closed") return reply("");
+  if (state.phase === "resolved") return reply("");
   if (isOffTopic(text)) {
     state = { language, phase: "collecting", outcome: "redirect" };
     return reply(say(language, "redirect"));
@@ -103,11 +117,15 @@ export async function advanceAgent(previous: AgentState, text: string, context: 
     state = { language, phase: "collecting" };
     return reply(say(language, "date"));
   }
+  if (/\b(?:do not|don't|don’t|never|cannot|can't|can't afford to)\s+(?:want\s+(?:to\s+)?|please\s+)?(?:cancel|return|pay online|prepaid)|\b(?:no|not)\s+(?:prepaid|upi|payment link)|\b(?:cancel|return|prepaid)\s+(?:mat|nahi)\b|रद्द मत|वापस मत|முன்பணம் வேண்டாம்/iu.test(text)) {
+    state = { language, phase: "collecting" };
+    return reply(say(language, "details"));
+  }
   if (wantsRto(text)) return propose(state, { kind: "rto" });
   if (wantsPrepaid(text)) return propose(state, { kind: "payment-mode" });
 
   const address = extractAddress(text);
-  if (context.reason === "ADDRESS_ISSUE" && (address.line1 || address.landmark || address.pincode)) {
+  if ((context.reason === "ADDRESS_ISSUE" || address.line1 || state.partial?.line1) && (address.line1 || address.landmark || address.pincode)) {
     const partial = { ...state.partial, ...address };
     state = { ...state, phase: "collecting", partial, outcome: undefined };
     if (partial.pincode && (partial.pincode.length !== 6 || !(await context.checkPincode(partial.pincode)))) {
@@ -134,6 +152,9 @@ export async function advanceAgent(previous: AgentState, text: string, context: 
     return reply(say(language, "date"));
   }
   if (isConfirmation(text) || isNegative(text)) return reply(say(language, "clarify"));
+  if (/^(?:(?:hi|hello)[, ]+)?(?:help(?: me)?|what happened|what is the (?:issue|problem)|why did delivery fail|kya hua|क्या हुआ|என்ன ஆச்சு|enna aachu)[?.! ]*$/iu.test(text.trim())) {
+    return reply(say(language, reasonPrompt[context.reason as keyof typeof reasonPrompt] ?? "details"));
+  }
   if (context.classify && context.reason !== "ADDRESS_ISSUE") {
     const hint = await context.classify(text, language);
     if (hint === "prepaid" && /\b(pay|payment|prepaid|cashless|upi|online)\b|भुगतान|பணம்/iu.test(text))

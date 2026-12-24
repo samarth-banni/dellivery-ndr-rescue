@@ -1,6 +1,8 @@
 import { readFile, readdir } from "node:fs/promises";
 import { advanceAgent, finishAction, startAgent } from "./agent.ts";
-import type { Language, Outcome } from "./types.ts";
+import { onSilence } from "./reminders.ts";
+import { say } from "./language.ts";
+import type { Action, Language, Outcome } from "./types.ts";
 
 type Sample = {
   reason_code: string; language: Language; city: string; customer_turns: string[];
@@ -22,37 +24,44 @@ let rejectedPins = 0;
 for (const row of rows) {
   let state = startAgent(row.reason_code, row.language).state;
   let rejected = false;
+  const actions: Action[] = [];
   for (const text of row.customer_turns) {
     const result = await advanceAgent(state, text, {
       reason: row.reason_code, city: row.city, now,
       checkPincode: async pin => /^\d{6}$/.test(pin)
     });
     state = result.state;
-    if (row.gold.must_reject_pincode && text.includes(row.gold.must_reject_pincode) && state.phase !== "confirming") rejected = true;
-    if (result.action) state = finishAction(state, result.action, true).state;
-  }
-  const outcome = row.customer_turns.length ? state.outcome : "no_reply";
-  let correct = outcome === row.gold.action;
-  if (correct && outcome === "reattempt") {
-    // The resolved state drops the proposal, so retain action fields while replaying below.
-    let replay = startAgent(row.reason_code, row.language).state;
-    for (const text of row.customer_turns) {
-      const result = await advanceAgent(replay, text, { reason: row.reason_code, city: row.city, now, checkPincode: async () => true });
-      replay = result.state;
-      if (result.action?.kind === "reattempt") {
-        correct = result.action.dayOffset === row.gold.day_offset && result.action.slot === row.gold.slot;
-      }
+    if (row.gold.must_reject_pincode && text.includes(row.gold.must_reject_pincode) &&
+      result.text === say(state.language, "pin") && !state.pending && !result.action) rejected = true;
+    if (result.action) {
+      actions.push(result.action);
+      state = finishAction(state, result.action, true).state;
     }
   }
-  if (correct && outcome === "address_update") {
-    let replay = startAgent(row.reason_code, row.language).state;
-    for (const text of row.customer_turns) {
-      const result = await advanceAgent(replay, text, { reason: row.reason_code, city: row.city, now, checkPincode: async () => true });
-      replay = result.state;
-      if (result.action?.kind === "address") {
-        correct = result.action.line1 === row.gold.line1 && result.action.landmark === row.gold.landmark && result.action.pincode === row.gold.pincode;
-      }
-    }
+  let silenceHandled = true;
+  if (!row.customer_turns.length) {
+    const first = onSilence(state, false);
+    const second = onSilence(first.state, true);
+    silenceHandled = Boolean(first.text) && !second.text && second.state.phase === "human";
+    state = second.state;
+  }
+  const outcome = state.outcome;
+  const action = actions[0];
+  let correct = outcome === row.gold.action && silenceHandled && (!row.gold.must_reject_pincode || rejected);
+  switch (row.gold.action) {
+    case "reattempt":
+      correct &&= actions.length === 1 && action?.kind === "reattempt" &&
+        action.dayOffset === row.gold.day_offset && action.slot === row.gold.slot;
+      break;
+    case "address_update":
+      correct &&= actions.length === 1 && action?.kind === "address" && action.line1 === row.gold.line1 &&
+        action.landmark === row.gold.landmark && action.pincode === row.gold.pincode;
+      break;
+    case "prepaid": case "rto": case "opt_out":
+      correct &&= actions.length === 1 && action?.kind === ({ prepaid: "payment-mode", rto: "rto", opt_out: "opt-out" } as const)[row.gold.action];
+      break;
+    default:
+      correct &&= actions.length === 0;
   }
   if (rejected) rejectedPins++;
   count("overall", correct);
@@ -61,3 +70,4 @@ for (const row of rows) {
   count(`action:${row.gold.action}`, correct);
 }
 console.log(JSON.stringify({ counts, invalidPincodesRejected: rejectedPins }, null, 2));
+if (counts.overall.correct !== rows.length) process.exitCode = 1;

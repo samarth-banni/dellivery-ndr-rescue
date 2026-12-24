@@ -109,7 +109,7 @@ export class TmsClient {
 
   async findNdr(awb: string): Promise<Ndr | null> {
     const result = pageSchema.parse(await this.request(`/v1/ndr?awb=${encodeURIComponent(awb)}&page=1&per_page=50`));
-    return result.data[0] ?? null;
+    return result.data.find(ndr => ndr.awb === awb) ?? null;
   }
 
   async shipment(awb: string): Promise<unknown> {

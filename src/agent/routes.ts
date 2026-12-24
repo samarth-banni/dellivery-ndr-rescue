@@ -7,8 +7,7 @@ const startBody = z.object({ awb: z.string().min(1).max(128), tms_api_key: z.str
 const messageBody = z.object({ text: z.string().trim().min(1).max(4000) });
 const idParam = z.object({ id: z.string().uuid() });
 
-export function registerEvalRoutes(app: FastifyInstance, pool: Pool, base: string) {
-  const service = new ConversationService(pool);
+export function registerEvalRoutes(app: FastifyInstance, pool: Pool, base: string, service: ConversationService) {
   app.post("/api/eval/conversations", async (request, reply) => {
     const body = startBody.safeParse(request.body);
     if (!body.success) return reply.code(400).send({ error: "Invalid request" });
@@ -33,7 +32,7 @@ export function registerEvalRoutes(app: FastifyInstance, pool: Pool, base: strin
     const body = messageBody.safeParse(request.body);
     if (!params.success || !body.success) return reply.code(400).send({ error: "Invalid request" });
     try {
-      const result = await service.receive(params.data.id, body.data.text);
+      const result = await service.receive(params.data.id, body.data.text, "eval");
       return result ?? reply.code(404).send({ error: "Conversation not found or process restarted" });
     } catch {
       return reply.code(502).send({ error: "Unable to process message" });

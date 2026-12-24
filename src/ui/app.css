@@ -53,7 +53,7 @@ h2 { font-size: 22px; letter-spacing: -.75px; line-height: 1.25 }
 .secondary:hover, .icon-button:hover { background: #edf4f4 }
 .primary, .send-button { background: var(--teal); color: white; border-color: var(--teal) }
 .primary:hover, .send-button:hover { background: var(--teal-dark) }
-.metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px; margin-bottom: 24px }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 14px; margin-bottom: 24px }
 .metric, .panel, .chat-frame { background: white; border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: 16px }
 .metric { padding: 17px 18px 16px; min-width: 0 }
 .metric-top { color: var(--muted); font-size: 13px; font-weight: 650 }

@@ -4,6 +4,7 @@ import type { Pool } from "pg";
 import { z } from "zod";
 import type { ConversationService } from "../agent/service.ts";
 import { TelegramApi } from "./api.ts";
+import { say } from "../agent/language.ts";
 
 export type TelegramConfig = { token: string; username: string; webhookSecret: string };
 const bodySchema = z.object({
@@ -31,6 +32,29 @@ export function registerTelegramRoutes(
   const api = new TelegramApi(config.token, fetcher);
   const bot = config.username.replace(/^@/, "");
 
+  async function deliver(updateId: number) {
+    const db = await pool.connect();
+    try {
+      await db.query("BEGIN");
+      const update = (await db.query("SELECT * FROM telegram_updates WHERE update_id=$1 FOR UPDATE", [updateId])).rows[0];
+      if (update?.status === "pending_delivery") {
+        const linked = (await db.query(`SELECT c.contact_ref,c.language FROM telegram_chats t
+          JOIN conversations c ON c.id=t.conversation_id WHERE t.chat_id=$1`, [update.chat_id])).rows[0];
+        let suppressed = false;
+        if (linked) {
+          await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,2))", [linked.contact_ref]);
+          suppressed = Boolean((await db.query("SELECT 1 FROM opt_outs WHERE contact_ref=$1", [linked.contact_ref])).rowCount);
+        }
+        for (const text of update.reply_texts as string[]) {
+          if (!suppressed || text === say(linked.language, "opt")) await api.sendMessage(update.chat_id, text);
+        }
+        await db.query("UPDATE telegram_updates SET status='completed',updated_at=now() WHERE update_id=$1", [updateId]);
+      }
+      await db.query("COMMIT");
+    } catch (error) { await db.query("ROLLBACK"); throw error; }
+    finally { db.release(); }
+  }
+
   app.post("/api/ops/conversations/:id/telegram-link", async (request, reply) => {
     const id = z.string().uuid().safeParse((request.params as { id: string }).id);
     if (!id.success) return reply.code(400).send({ error: "Invalid conversation ID" });
@@ -57,14 +81,8 @@ export function registerTelegramRoutes(
     const inserted = await pool.query(`INSERT INTO telegram_updates(update_id,status)
       VALUES ($1,'processing') ON CONFLICT (update_id) DO NOTHING RETURNING update_id`, [update.update_id]);
     if (!inserted.rowCount) {
-      const existing = await pool.query("SELECT status,chat_id,reply_texts FROM telegram_updates WHERE update_id=$1", [update.update_id]);
-      const row = existing.rows[0];
-      if (row?.status === "pending_delivery" && row.chat_id) {
-        try {
-          for (const text of row.reply_texts as string[]) await api.sendMessage(row.chat_id, text);
-          await pool.query("UPDATE telegram_updates SET status='completed',updated_at=now() WHERE update_id=$1", [update.update_id]);
-        } catch { return reply.code(503).send({ error: "Telegram reply delivery pending" }); }
-      }
+      try { await deliver(update.update_id); }
+      catch { return reply.code(503).send({ error: "Telegram reply delivery pending" }); }
       return { ok: true };
     }
 
@@ -112,8 +130,7 @@ export function registerTelegramRoutes(
     await pool.query(`UPDATE telegram_updates SET status='pending_delivery',chat_id=$2,reply_texts=$3,updated_at=now()
       WHERE update_id=$1`, [update.update_id, chatId, JSON.stringify(replies)]);
     try {
-      for (const message of replies) await api.sendMessage(chatId, message);
-      await pool.query("UPDATE telegram_updates SET status='completed',updated_at=now() WHERE update_id=$1", [update.update_id]);
+      await deliver(update.update_id);
       return { ok: true };
     } catch {
       // Keep a durable reply record so Telegram retries delivery without re-running shipment actions.

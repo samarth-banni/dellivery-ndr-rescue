@@ -37,12 +37,13 @@ export function registerOpsRoutes(app: FastifyInstance, pool: Pool) {
 
   app.get("/api/ops/metrics", async () => {
     const result = await pool.query(`WITH base AS (
-      SELECT c.id,c.ndr_id,c.state,c.created_at,c.resolved_at,
+      SELECT c.id,c.ndr_id,c.state,n.attempted_at,c.resolved_at,
         EXISTS(SELECT 1 FROM messages m WHERE m.conversation_id=c.id AND m.role='agent') AS contacted,
         EXISTS(SELECT 1 FROM action_intents a WHERE a.ndr_id=c.ndr_id AND a.status='confirmed'
           AND a.kind IN ('reattempt','address','payment-mode')) AS rescue_requested,
         COALESCE(o.delivered,false) AS delivered
-      FROM conversations c LEFT JOIN shipment_observations o ON o.ndr_id=c.ndr_id WHERE c.origin='poll'
+      FROM conversations c JOIN ndr_events n ON n.ndr_id=c.ndr_id
+      LEFT JOIN shipment_observations o ON o.ndr_id=c.ndr_id WHERE c.origin='poll'
     ) SELECT count(*)::int AS total,
       count(*) FILTER (WHERE contacted)::int AS contacted,
       count(*) FILTER (WHERE state='resolved')::int AS resolved,
@@ -50,7 +51,7 @@ export function registerOpsRoutes(app: FastifyInstance, pool: Pool) {
       count(*) FILTER (WHERE state='human')::int AS needs_human,
       count(*) FILTER (WHERE rescue_requested)::int AS rescue_requested,
       count(*) FILTER (WHERE rescue_requested AND delivered)::int AS rescued,
-      percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM resolved_at-created_at))
+      percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM resolved_at-attempted_at))
         FILTER (WHERE state='resolved' AND resolved_at IS NOT NULL) AS median_seconds
       FROM base`);
     const row = result.rows[0];
@@ -105,11 +106,14 @@ export function registerOpsRoutes(app: FastifyInstance, pool: Pool) {
       locked = true;
       const row = (await db.query("SELECT * FROM conversations WHERE id=$1 AND origin='poll'", [id.data])).rows[0];
       if (!row) return reply.code(404).send({ error: "Conversation not found" });
-      const suppressed = await db.query("SELECT 1 FROM opt_outs WHERE contact_ref=$1", [row.contact_ref]);
-      if (!row.human_takeover || row.state !== "human" || suppressed.rowCount)
-        return reply.code(409).send({ error: "Takeover required or contact opted out" });
       await db.query("BEGIN");
       try {
+        await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,2))", [row.contact_ref]);
+        const suppressed = await db.query("SELECT 1 FROM opt_outs WHERE contact_ref=$1", [row.contact_ref]);
+        if (!row.human_takeover || row.state !== "human" || suppressed.rowCount) {
+          await db.query("ROLLBACK");
+          return reply.code(409).send({ error: "Takeover required or contact opted out" });
+        }
         await db.query("INSERT INTO messages(conversation_id,role,text) VALUES ($1,'human',$2)", [id.data, body.data.text]);
         await db.query("INSERT INTO timeline_events(ndr_id,kind,details) VALUES ($1,'human_message',$2)",
           [row.ndr_id, { conversation_id: id.data }]);

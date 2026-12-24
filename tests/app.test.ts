@@ -3,6 +3,20 @@ import assert from "node:assert/strict";
 import type { Pool } from "pg";
 import { createApp } from "../src/app.ts";
 
+test("operator credentials protect lists, timelines and writes while chat links and eval retain their contract", async () => {
+  const pool = { query: async () => ({ rows: [] }) } as unknown as Pool;
+  const { app } = createApp(pool, null, { evalEnabled: true, tmsBase: "https://example.invalid", opsPassword: "example" });
+  try {
+    for (const url of ["/ops","/api/conversations","/api/handoffs","/api/ndrs/id/timeline","/api/ops/metrics"]) {
+      assert.equal((await app.inject({ url })).statusCode, 401, url);
+    }
+    assert.equal((await app.inject({ method: "POST", url: "/api/sync" })).statusCode, 401);
+    assert.equal((await app.inject({ url: "/ops", headers: { authorization: "Basic " + Buffer.from("ops:example").toString("base64") } })).statusCode, 200);
+    assert.equal((await app.inject({ url: "/chat/example" })).statusCode, 200);
+    assert.equal((await app.inject({ method: "POST", url: "/api/eval/conversations", payload: {} })).statusCode, 400);
+  } finally { await app.close(); }
+});
+
 test("health reports migration readiness", async () => {
   let migrated = false;
   const pool = { query: async () => ({ rows: [{ migrated }] }) } as unknown as Pool;

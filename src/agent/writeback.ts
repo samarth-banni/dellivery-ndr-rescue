@@ -176,7 +176,8 @@ export async function recoverWrites(pool: Pool, resolveTms: ResolveTms, activeEv
   await Promise.all(Array.from({ length: Math.min(4, due.rows.length) }, async () => {
     while (cursor < due.rows.length) {
       const row = due.rows[cursor++];
-      processed += await processRow(row);
+      const count = await processRow(row);
+      processed += count;
     }
   }));
   return processed;

@@ -66,6 +66,10 @@ To create a new sandbox tenant, use `POST https://d2fx6o52qv8n2b.cloudfront.net/
 
 ## Application
 
+See the [submission review](docs/submission-review.md) for requirement coverage, sandbox evidence, remaining deployment work and the walkthrough.
+
+For a shared pilot, set `OPS_PASSWORD` on the HTTPS host. Sign in to the console as `ops` using that password. It also protects the shipment list, sync, timelines, support queue and operator writes. Keep customer chat links private. For the cost tile, set `OPS_COST_PER_CONTACT_INR` to the measured per-contact cost.
+
 - `/ops` filters shipment conversations and shows contact, resolution, TMS-observed rescue and median resolution metrics.
 - Shipment details show conversation and timeline. Operators can take over, reply, and resume automation.
 - `/chat/{conversation-id}` is the customer chat view.

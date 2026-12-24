@@ -20,7 +20,7 @@ async function message(db: PoolClient, id: string, role: "customer" | "agent", t
 }
 async function persistState(db: PoolClient, id: string, state: AgentState) {
   await db.query(`UPDATE conversations SET state=$2, language=$3, context=$4,
-    resolved_at=CASE WHEN $2 IN ('resolved','closed','opted_out') THEN now() ELSE resolved_at END
+    resolved_at=CASE WHEN $2 IN ('resolved','closed','opted_out') THEN coalesce(resolved_at,now()) ELSE resolved_at END
     WHERE id=$1`, [id, state.phase, state.language, state]);
 }
 
@@ -84,6 +84,7 @@ export class ConversationService {
     const db = await this.pool.connect();
     try {
       await db.query("BEGIN");
+      await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,2))", [contact]);
       const opted = await db.query("SELECT 1 FROM opt_outs WHERE contact_ref=$1", [contact]);
       const state: AgentState = opted.rowCount ? { language: initial.state.language, phase: "opted_out", outcome: "opt_out" } : initial.state;
       const inserted = await db.query(`INSERT INTO conversations(ndr_id,origin,contact_ref,state,language,context,reminder_due_at)
@@ -108,21 +109,24 @@ export class ConversationService {
     } finally { db.release(); }
   }
 
-  async receive(id: string, text: string) {
+  async receive(id: string, text: string, origin: "poll" | "eval" = "poll") {
     const db = await this.pool.connect();
     let locked = false;
     let ndrLock: string | undefined;
+    let contactLock: string | undefined;
     try {
       // Session lock serializes turns while keeping persisted writes outside a long transaction.
       await db.query("SELECT pg_advisory_lock(hashtextextended($1,0))", [id]);
       locked = true;
       let row = (await db.query(`SELECT c.*, n.awb, n.reason_code, n.city FROM conversations c
         JOIN ndr_events n ON n.ndr_id=c.ndr_id WHERE c.id=$1`, [id])).rows[0];
-      if (!row) return null;
+      if (!row || row.origin !== origin) return null;
       const tms = this.clients.get(id) ?? (row.origin === "poll" ? this.normalTms : undefined);
       if (!tms) return null;
       await db.query("SELECT pg_advisory_lock(hashtextextended($1,1))", [row.ndr_id]);
       ndrLock = row.ndr_id;
+      await db.query("SELECT pg_advisory_lock(hashtextextended($1,2))", [row.contact_ref]);
+      contactLock = row.contact_ref;
       row = (await db.query(`SELECT c.*, n.awb, n.reason_code, n.city FROM conversations c
         JOIN ndr_events n ON n.ndr_id=c.ndr_id WHERE c.id=$1`, [id])).rows[0];
       const state = row.context as AgentState;
@@ -190,13 +194,15 @@ export class ConversationService {
           reply = finished.text;
         }
       }
-      if (!result.skipRewrite) reply = await this.rewriteReply(db, id, reply, next.language);
+      if (!result.skipRewrite && !result.action && next.phase === "collecting" && !next.outcome)
+        reply = await this.rewriteReply(db, id, reply, next.language);
       await persistState(db, id, next);
       await message(db, id, "agent", reply);
       if (reply) await timeline(db, row.ndr_id, "agent_message", { conversation_id: id });
       return { messages: reply ? [{ text: reply }] : [] };
     } finally {
       try {
+        if (contactLock) await db.query("SELECT pg_advisory_unlock(hashtextextended($1,2))", [contactLock]);
         if (ndrLock) await db.query("SELECT pg_advisory_unlock(hashtextextended($1,1))", [ndrLock]);
         if (locked) await db.query("SELECT pg_advisory_unlock(hashtextextended($1,0))", [id]);
       } catch {

@@ -8,4 +8,5 @@ node_modules
 coverage
 test-results
 1797841775583-dellivery_pack_v1.1
+*.zip
 *.log

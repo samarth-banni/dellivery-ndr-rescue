@@ -10,6 +10,50 @@ const context = (reason: string): AgentContext => ({
   reason, city: "Pune", now, checkPincode: async pin => pin === "411001"
 });
 
+test("a second greeting gives the shipment-specific prompt after the neutral opening", async () => {
+  for (const [reason, key] of [["COD_NOT_READY","cod"], ["ADDRESS_ISSUE","address"],
+    ["FUTURE_DELIVERY_REQUESTED","future"], ["CUSTOMER_REFUSED","refused"],
+    ["CUSTOMER_NOT_REACHABLE","unreachable"]] as const) {
+    const first = await advanceAgent(startAgent(reason).state, "வணக்கம்", context(reason));
+    const second = await advanceAgent(first.state, "வணக்கம்", context(reason));
+    assert.equal(second.text, say("ta", key));
+    assert.equal(second.action, undefined);
+  }
+});
+
+test("Roman Tamil chooses and confirms a slot, and rejects a negated slot", async () => {
+  const ctx = context("CUSTOMER_NOT_REACHABLE");
+  const initial = startAgent(ctx.reason).state;
+  const proposal = await advanceAgent(initial, "naalaikku maalai vaanga", ctx);
+  const confirmed = await advanceAgent(proposal.state, "seri", ctx);
+  assert.equal(confirmed.state.language, "ta");
+  assert.deepEqual(confirmed.action, { kind: "reattempt", date: "2026-12-22", slot: "evening", dayOffset: 1 });
+  const rejected = await advanceAgent(initial, "naalaikku maalai vendaam", ctx);
+  assert.equal(rejected.state.pending, undefined);
+});
+
+test("declining prepaid or cancellation cannot be confirmed as an action", async () => {
+  const ctx = context("COD_NOT_READY");
+  for (const text of ["don't cancel it", "not prepaid please", "do not want to pay online"]) {
+    const first = await advanceAgent(startAgent(ctx.reason).state, text, ctx);
+    assert.equal(first.state.pending, undefined);
+    assert.equal((await advanceAgent(first.state, "yes", ctx)).action, undefined);
+  }
+});
+
+test("a landmark and pin may arrive separately after a customer corrects another failure reason", async () => {
+  const ctx = context("CUSTOMER_NOT_REACHABLE");
+  let state = startAgent(ctx.reason).state;
+  for (const text of ["House 4, Oak Street", "near West Gate", "411001"]) {
+    const turn = await advanceAgent(state, text, ctx);
+    assert.equal(turn.action, undefined);
+    state = turn.state;
+  }
+  assert.deepEqual((await advanceAgent(state, "yes", ctx)).action, {
+    kind: "address", line1: "House 4, Oak Street", landmark: "West Gate", pincode: "411001", city: "Pune"
+  });
+});
+
 test("schedule requires confirmation and uses IST dates", async () => {
   const initial = startAgent("CUSTOMER_NOT_REACHABLE", "en").state;
   const proposal = await advanceAgent(initial, "Kal subah aa jana", context("CUSTOMER_NOT_REACHABLE"));

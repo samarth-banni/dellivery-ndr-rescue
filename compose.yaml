@@ -26,6 +26,8 @@ services:
       TMS_BASE_URL: ${TMS_BASE_URL:-https://d2fx6o52qv8n2b.cloudfront.net}
       TMS_API_KEY: ${TMS_API_KEY:-}
       POLL_ENABLED: ${POLL_ENABLED:-false}
+      OPS_COST_PER_CONTACT_INR: ${OPS_COST_PER_CONTACT_INR:-}
+      OPS_PASSWORD: ${OPS_PASSWORD:-}
       POLL_INTERVAL_MS: ${POLL_INTERVAL_MS:-300000}
       ENABLE_EVAL_HOOKS: ${ENABLE_EVAL_HOOKS:-false}
       ENABLE_LLM: ${ENABLE_LLM:-false}

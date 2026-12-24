@@ -47,6 +47,8 @@ jobs:
         run: pnpm typecheck
       - name: Run unit tests
         run: pnpm test
+      - name: Check multilingual regression cases
+        run: pnpm run eval:language
       - name: Apply database migrations
         run: pnpm db:migrate
       - name: Check database integration paths

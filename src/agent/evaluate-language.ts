@@ -20,3 +20,4 @@ console.log(JSON.stringify({
   total: examples.length, correct: examples.length - failures.length,
   groups: Object.fromEntries(groups), failures
 }, null, 2));
+if (failures.length) process.exitCode = 1;

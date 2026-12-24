@@ -10,6 +10,7 @@ export type Outcome = "reattempt" | "address_update" | "prepaid" | "rto" | "opt_
   "no_reply" | "close_politely" | "redirect" | "no_promise" | "support_handoff";
 export type SupportCategory = "damaged_item" | "wrong_item" | "missing_item" | "product_issue" | "billing" | "refund" | "order_query" | "unrecognized";
 export type AgentState = {
+  greeted?: boolean;
   language: Language;
   phase: "collecting" | "confirming" | "resolved" | "closed" | "opted_out" | "human" | "write_pending";
   pending?: Action;

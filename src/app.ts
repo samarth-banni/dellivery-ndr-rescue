@@ -1,4 +1,5 @@
 import Fastify from "fastify";
+import { timingSafeEqual } from "node:crypto";
 import type { Pool } from "pg";
 import { syncNdrs } from "./ingestion.ts";
 import type { TmsClient } from "./tms/client.ts";
@@ -11,14 +12,27 @@ import { registerUiRoutes } from "./ui/routes.ts";
 import { registerTelegramRoutes, type TelegramConfig } from "./telegram/routes.ts";
 
 export function createApp(pool: Pool, tms: TmsClient | null, options?: {
-  evalEnabled: boolean; tmsBase: string; tmsKey?: string; telegram?: TelegramConfig; telegramFetcher?: typeof fetch
+  evalEnabled: boolean; tmsBase: string; tmsKey?: string; telegram?: TelegramConfig; telegramFetcher?: typeof fetch;
+  opsPassword?: string
 }) {
   const app = Fastify({ logger: false });
+  if (options?.opsPassword) {
+    const expected = Buffer.from("Basic " + Buffer.from("ops:" + options.opsPassword).toString("base64"));
+    app.addHook("onRequest", async (request, reply) => {
+      const route = request.routeOptions.url ?? "";
+      const operatorRoute = route === "/ops" || route === "/api/conversations" || route === "/api/sync" ||
+        ["/api/ops/", "/api/ndrs", "/api/handoffs"].some(prefix => route.startsWith(prefix));
+      if (!operatorRoute) return;
+      const supplied = Buffer.from(request.headers.authorization ?? "");
+      if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected))
+        return reply.header("WWW-Authenticate", 'Basic realm="Dellivery Ops"').code(401).send({ error: "Operator sign-in required" });
+    });
+  }
   const conversations = new ConversationService(pool, tms ?? undefined);
   registerHandoffRoutes(app, pool);
   registerOpsRoutes(app, pool);
   registerUiRoutes(app);
-  if (options?.evalEnabled) registerEvalRoutes(app, pool, options.tmsBase);
+  if (options?.evalEnabled) registerEvalRoutes(app, pool, options.tmsBase, conversations);
   app.get("/api/telegram/status", async () => ({ enabled: Boolean(options?.telegram) }));
   if (options?.telegram) registerTelegramRoutes(app, pool, conversations, options.telegram, options.telegramFetcher);
   let syncing: Promise<unknown> | null = null;

@@ -16,6 +16,7 @@ export function isOffTopic(t: string) {
 }
 // A rejected time must never become a proposal that a later "yes" can confirm.
 export function rejectsSchedule(t: string) {
+  if (/\b(?:vendaam|vendam|mudiyadhu|mudiyathu|illai)\b/iu.test(t)) return true;
   return /\b(?:do not|don['’]t|never|can['’]t|cannot)\s+(?:please\s+)?(?:deliver|send|come|schedule|want)\b|\bnot\s+(?:today|tomorrow|morning|afternoon|evening|on (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b|\b(?:today|tomorrow|morning|afternoon|evening)\b.{0,24}\b(?:won['’]t|doesn['’]t|not (?:work|suitable)|is bad)\b|(?:कल|परसों|परसो|आज|सुबह|दोपहर|शाम).{0,24}(?:नहीं|मत)|(?:मत भेज|नहीं भेज)|\b(?:kal|parso|aaj|subah|dopahar|shaam)\b.{0,24}\b(?:nahi|nahin|mat)\b|(?:நாளை|மறுநாள்|இன்று|காலை|மதியம்|மாலை).{0,30}(?:வேண்டாம்|முடியாது|கூடாது|இல்லை)/iu.test(t);
 }
 export function wantsRto(t: string) {
@@ -25,6 +26,7 @@ export function wantsPrepaid(t: string) {
   return /\b(prepaid|pay online|online pay|online payment|upi|payment link|online (?:bhugtan|payment)|pay (?:by|via) upi)\b|ऑनलाइन भुगतान|प्रीपेड|भुगतान लिंक|ஆன்லைனில் செலுத்த|முன்பணம்|கட்டண இணைப்பு/iu.test(t);
 }
 export function isConfirmation(t: string) {
+  if (/^(?:aama|aamam|sari|seri)[.!, ]*$/iu.test(t.trim())) return true;
   return /^(?:yes(?:,? correct)?|yeah|yep|ok(?:ay)?|confirm(?:ed)?|sure|haan(?: sahi hai)?|han(?: ji)?|हाँ(?:,? सही है)?|हां(?: सही है)?|जी हाँ|सही है|ஆம்(?:,? சரி)?|ஆமாம்(?:,? சரி)?|சரி)[.! ,।]*$/iu.test(t.trim());
 }
 export function isNegative(t: string) {
@@ -73,8 +75,8 @@ export function extractSchedule(text: string, now: Date): { date?: string; slot?
     }
   }
   if (!date && /day after tomorrow|\bparso(?:n)?\b|परसों|परसो|நாளை மறுநாள்|மறுநாள்/u.test(t)) date = istDate(now, 2);
-  else if (!date && (/\btomorrow\b|\bkal\b|कल|நாளை/u.test(t))) date = istDate(now, 1);
-  else if (!date && (/\btoday\b|\baaj\b|आज|இன்று/u.test(t))) date = istDate(now);
+  else if (!date && (/\b(?:tomorrow|kal|naalai|nalai|naalaikku|naalaiku)\b|कल|நாளை/u.test(t))) date = istDate(now, 1);
+  else if (!date && (/\b(?:today|aaj|inniku|indru)\b|आज|இன்று/u.test(t))) date = istDate(now);
   else if (!date) {
     const days: RegExp[] = [
       /sunday|रविवार|ஞாயிறு/u, /monday|सोमवार|திங்கள்/u, /tuesday|मंगलवार|செவ்வாய்/u,
@@ -88,9 +90,9 @@ export function extractSchedule(text: string, now: Date): { date?: string; slot?
     }
   }
   let slot: Slot | undefined;
-  if (/afternoon|dopahar|दोपहर|மதியம்/u.test(t)) slot = "afternoon";
-  else if (/evening|shaam|sham|शाम|மாலை/u.test(t)) slot = "evening";
-  else if (/morning|subah|सुबह|காலை/u.test(t)) slot = "morning";
+  if (/afternoon|dopahar|madhiyaanam|madhiyam|दोपहर|மதியம்/u.test(t)) slot = "afternoon";
+  else if (/evening|shaam|sham|maalai|saayngaalam|शाम|மாலை/u.test(t)) slot = "evening";
+  else if (/morning|subah|kaalai|सुबह|காலை/u.test(t)) slot = "morning";
   return { ...(date ? { date } : {}), ...(slot ? { slot } : {}) };
 }
 export function dayOffset(date: string, now: Date) {
@@ -106,7 +108,7 @@ export function extractAddress(text: string) {
   // Address components are normally separated by commas, with a landmark marker.
   let line = text.replace(/^.*?[.!?।]\s+/u, "").trim()
     .replace(/^(?:it is|full address\s*:|address\s*:|sorry,?\s*)\s*/iu, "");
-  const landmark = line.match(/(?:,\s*(?:near|landmark\s*:?|पहचान\s*:?|के पास)\s*([^,]+)|,\s*([^,]+?)\s+(?:ke paas|के पास|அருகில்))/iu);
+  const landmark = line.match(/(?:(?:^|,\s*)(?:near\b|landmark\s*:?|पहचान\s*:?|के पास)\s*([^,]+)|(?:^|,\s*)([^,]+?)\s+(?:ke paas|के पास|அருகில்))/iu);
   if (landmark) {
     result.landmark = (landmark[1] ?? landmark[2]).trim();
     line = line.slice(0, landmark.index).trim();

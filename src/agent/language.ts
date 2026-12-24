@@ -4,18 +4,18 @@ import type { Language, Slot } from "./types.ts";
 // distinctive marker, so ordinary English and Hinglish remain stable.
 const tamilDistinctive = new Set([
   "enakku", "yenakku", "ungalku", "ungalukku", "ungal", "indha", "intha",
-  "vanakkam", "nandri",
+  "vanakkam", "nandri", "aama", "aamam",
   "naalai", "naalaikku", "naalaiku", "nalai", "maalai", "kaalai",
   "madhiyaanam", "madhiyam", "veetla", "veetuku", "veettukku", "veetil",
   "vendaam", "vendam", "vendum", "venum", "thiruppi", "tiruppi",
   "anuppunga", "anupunga", "anuppungal", "pannalama", "pannunga",
   "irukken", "iruppen", "irupen", "konduvaanga",
-  "vaanga", "vaangunga", "vandhuchu", "varala", "theriyala"
+  "vaanga", "vaangunga", "vandhuchu", "varala", "theriyala", "veetoda", "maathanum", "pakkathula"
 ]);
 const tamilContext = new Set([
   "illa", "illai", "illae", "appo", "appuram", "kondu", "vandhu",
   "anuppa", "pannitu", "pannala", "pannalam", "mudiyadhu", "mudiyathu",
-  "saayngaalam", "inniku", "indru", "addressu", "veedu", "panam"
+  "saayngaalam", "inniku", "indru", "addressu", "veedu", "panam", "vera", "pudhu", "irukku", "thappa"
 ]);
 
 function isRomanTamil(text: string): boolean {
@@ -59,8 +59,9 @@ export function detectLanguage(text: string, previous: Language): Language {
   if (/[\u0B80-\u0BFF]/u.test(text)) return "ta";
   if (/[\u0900-\u097F]/u.test(text)) return "hi";
   if (isRomanTamil(text)) return "ta";
+  if (/\b(?:gali mein|gaya tha|dusri gali|delivery wala)\b/iu.test(text)) return "hinglish";
   if (/\b(haan|han|kal|parso|subah|dopahar|shaam|chahiye|nahi|nahin|galat|bhej|wapas|karo|karna|paas|sahi|lunga|lunga|batao|mujhe|ghar|mera|maine|bekaar|shukriya|dhanyavaad|namaste)\b/i.test(text)) return "hinglish";
-  if (/^(stop|yes|no|ok|okay|correct)[.! ,]*$/i.test(text)) return previous;
+  if (/^(stop|yes|no|ok|okay|correct|sari|seri)[.! ,]*$/i.test(text)) return previous;
   if (/[a-z]/i.test(text)) return "en";
   return previous;
 }
@@ -83,8 +84,8 @@ export function shouldVerifyLanguage(text: string, local: Language): boolean {
   const taContext = count(tamilContext);
   const hi = count(romanHindi);
   const en = count(englishSignals);
-  if (local === "ta") return taStrong + taContext < 2 || hi > 0;
-  if (local === "hinglish") return hi < 2 || taStrong + taContext > 0;
+  if (local === "ta") return taStrong === 0 || taStrong + taContext < 2 || hi > 0;
+  if (local === "hinglish") return hi < 2 || en > 0 || taStrong + taContext > 0;
   if (local === "en") {
     return taStrong + taContext + hi > 0 || en < 2;
   }
@@ -119,7 +120,7 @@ const messages = {
     handoff: "I’ve shared your order issue with our team. They’ll contact you soon about it.",
     promise: "I can’t offer refunds, discounts or free delivery. I can help arrange another attempt or a return.",
     done: "Your requested update has been recorded.",
-    paid: "The shipment was switched to prepaid. Dellivery will send the payment link.",
+    paid: "Your payment link has been requested. Dellivery will send it so you can pay online.",
     failed: "I couldn’t confirm the update yet. The Dellivery desk will check it.",
     clarify: "Please confirm the proposed change, or tell me what to change.",
     reminder: "Just checking whether you still need help with your delivery. Please reply when convenient."
@@ -147,7 +148,7 @@ const messages = {
     handoff: "Aapki order ki problem team ko bhej di hai. Hamari team jaldi aapse contact karegi.",
     promise: "Refund, discount ya free delivery offer nahi kar sakte. Dobara attempt ya return mein madad kar sakte hain.",
     done: "Aapka update record ho gaya hai.",
-    paid: "Shipment prepaid ho gaya hai. Dellivery payment link bhejega.",
+    paid: "Payment link ki request ho gayi hai. Dellivery link bhejega, phir aap online pay kar sakte hain.",
     failed: "Update abhi confirm nahi hua. Dellivery desk ise check karega.",
     clarify: "Kya yeh change confirm hai? Agar kuch badalna hai toh bata dein.",
     reminder: "Delivery ke liye madad chahiye toh jab convenient ho reply kar dein."
@@ -175,7 +176,7 @@ const messages = {
     handoff: "आपके ऑर्डर की समस्या हमारी टीम को भेज दी गई है। टीम जल्द आपसे संपर्क करेगी।",
     promise: "मैं रिफंड, छूट या मुफ़्त डिलीवरी का वादा नहीं कर सकता। दोबारा प्रयास या वापसी में मदद कर सकता हूँ।",
     done: "आपका अनुरोध दर्ज हो गया है।",
-    paid: "शिपमेंट प्रीपेड कर दिया गया है। डेलिवरी भुगतान लिंक भेजेगा।",
+    paid: "भुगतान लिंक का अनुरोध दर्ज हो गया है। डेलिवरी लिंक भेजेगा, फिर आप ऑनलाइन भुगतान कर सकते हैं।",
     failed: "अभी अपडेट की पुष्टि नहीं हो सकी। डेलिवरी डेस्क इसकी जाँच करेगा।",
     clarify: "कृपया बदलाव की पुष्टि करें या बताइए क्या बदलना है।",
     reminder: "डिलीवरी में मदद चाहिए तो सुविधानुसार जवाब दीजिए।"
@@ -203,7 +204,7 @@ const messages = {
     handoff: "உங்கள் ஆர்டர் பிரச்சினையை எங்கள் குழுவிற்கு அனுப்பியுள்ளோம். குழு விரைவில் உங்களைத் தொடர்புகொள்ளும்.",
     promise: "பணத்தைத் திருப்பித் தருவதாகவோ தள்ளுபடி அல்லது இலவச டெலிவரி தருவதாகவோ உறுதி கூற முடியாது. மீண்டும் முயற்சி அல்லது திருப்பி அனுப்ப உதவலாம்.",
     done: "உங்கள் கோரிக்கை பதிவு செய்யப்பட்டது.",
-    paid: "பார்சல் முன்பண முறைக்கு மாற்றப்பட்டது. டெலிவரி குழு கட்டண இணைப்பை அனுப்பும்.",
+    paid: "கட்டண இணைப்பைக் கேட்டுள்ளோம். டெலிவரி குழு அனுப்பும் இணைப்பைப் பயன்படுத்தி ஆன்லைனில் செலுத்தலாம்.",
     failed: "மாற்றத்தை இன்னும் உறுதிசெய்ய முடியவில்லை. டெலிவரி குழு சரிபார்க்கும்.",
     clarify: "மாற்றத்தை உறுதிசெய்யுங்கள் அல்லது என்ன மாற்ற வேண்டும் என்று கூறுங்கள்.",
     reminder: "டெலிவரிக்கு உதவி வேண்டுமெனில் வசதியான நேரத்தில் பதிலளியுங்கள்."

@@ -49,9 +49,22 @@ for (const item of cases) {
   } else if (item.kind !== "opt-out") {
     await post(path, { text: "Yes, correct" });
   }
-  const after = await tms.shipment(ndr.awb) as { timeline: unknown[] };
+  const after = await tms.shipment(ndr.awb) as { timeline: unknown[]; next_attempt?: { date: string; slot: string };
+    address: { line1: string; landmark: string; pincode: string }; payment_mode: string; status: string; opted_out: boolean };
   assert.equal(after.timeline.length, before.timeline.length + 1, `${item.kind} should add one TMS entry`);
+  if (item.kind === "reattempt") {
+    assert.equal(after.next_attempt?.date, date);
+    assert.equal(after.next_attempt?.slot, "morning");
+  }
+  if (item.kind === "address") {
+    assert.equal(after.address.line1, "House 14, Green Street");
+    assert.equal(after.address.landmark, "Station");
+    assert.equal(after.address.pincode, "560038");
+  }
+  if (item.kind === "prepaid") assert.equal(after.payment_mode.toLowerCase(), "prepaid_pending");
+  if (item.kind === "rto") assert.match(after.status, /rto|return/i);
   if (item.kind === "opt-out") {
+    assert.equal(after.opted_out, true);
     assert.deepEqual((await post(path, { text: "Hello" })).messages, []);
   }
   console.log(`${item.kind}: passed`);

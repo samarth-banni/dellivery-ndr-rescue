@@ -60,6 +60,8 @@ async function metrics() {
   $("m-rescued").textContent = m.rescue_percent == null ? "—" : m.rescue_percent + "%";
   $("m-rescue-note").textContent = m.rescued + " delivered / " + m.rescue_requested + " requested";
   $("m-time").textContent = duration(m.median_seconds);
+  $("m-cost").textContent = m.estimated_cost_per_rescue_inr == null ? "—" :
+    new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(m.estimated_cost_per_rescue_inr);
 }
 async function options() {
   const data = await api("/api/ops/options");

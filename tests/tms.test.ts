@@ -6,6 +6,16 @@ const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 }
 const limiter = { acquire: async () => {} };
 const pause = async () => {};
 
+test("AWB lookup rejects a mismatched shipment even if the server returns it first", async () => {
+  const row = { ndr_id: "one", awb: "wrong", brand: "Test", reason_code: "ADDRESS_ISSUE",
+    courier_remark: "", attempt_no: 1, attempted_at: "", payment_mode: "COD", cod_amount: 1,
+    customer: {}, address: { city: "Pune", pincode: "411001" } };
+  const client = new TmsClient("https://example.test", "test", { limiter, fetcher: async () =>
+    ok({ data: [row, { ...row, awb: "correct" }], page: 1, per_page: 50, total: 2, next_page: null }) });
+  assert.equal((await client.findNdr("correct"))?.awb, "correct");
+  assert.equal(await client.findNdr("absent"), null);
+});
+
 test("lost write response retries with the same key and payload", async () => {
   const calls: RequestInit[] = [];
   const fetcher: typeof fetch = async (_url, init) => {

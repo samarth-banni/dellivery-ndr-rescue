@@ -44,6 +44,13 @@ async function decideTurn(previous: AgentState, text: string, context: AgentCont
   if (state.phase === "human") return reply("");
   if (state.phase === "write_pending") return reply("");
   if (state.phase === "closed") return reply("");
+  const question = text.toLowerCase().trim().replace(/[?!.।]+$/u, "").trim();
+  const identityReply = () => ({ state: { ...previous, language }, text: say(language, "identity"), skipRewrite: true });
+  if (/^(?:(?:hi|hey|hello)[, ]+)?(?:who (?:are|r) (?:you|u)|who (?:am i (?:talking|speaking) to|is this)|(?:what is|what['’]s) (?:your|ur) (?:name|role)|what can (?:you|u) (?:do|help (?:me )?with)|are (?:you|u) (?:a bot|an assistant)|(?:aap|tum) (?:kaun|kon) (?:ho|hain)|आप कौन हैं|तुम कौन हो|நீங்கள் யார்|நீ யார்|neenga yaaru?)$/iu.test(question)) {
+    if (!context.policy && /^(?:aap|tum) /u.test(question)) language = "hinglish";
+    if (!context.policy && question.startsWith("neenga ")) language = "ta";
+    return identityReply();
+  }
   if (isAbuse(text)) {
     state = { language, phase: "closed", outcome: "close_politely" };
     return reply(say(language, "close"));
@@ -175,6 +182,7 @@ async function decideTurn(previous: AgentState, text: string, context: AgentCont
   const mentionsOrder = /\b(?:orders?|delivery|deliver|courier|parcel|shipment|tracking|address|package|pincode|cashless|payment|prepaid|upi|refund|item|product)\b|ऑर्डर|डिलीवरी|पार्सल|भुगतान|ஆர்டர்|டெலிவரி|பார்சல்|முகவரி/iu.test(text);
   if (context.classify) {
     const hint = await context.classify(text, language);
+    if (hint === "identity") return identityReply();
     if (hint === "order_support") {
       return { state: { language, phase: "collecting" }, text: say(language, "handoff"), handoff: "order_query" };
     }

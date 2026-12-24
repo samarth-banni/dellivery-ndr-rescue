@@ -7,6 +7,20 @@ import type { AgentContext } from "../src/agent/types.ts";
 
 const now = new Date("2026-12-21T06:00:00Z"); // Monday, IST
 
+test("the assistant introduces itself without reopening or confirming a shipment", async () => {
+  const ctx = context("CUSTOMER_NOT_REACHABLE");
+  const proposal = await advanceAgent(startAgent(ctx.reason).state, "tomorrow morning", ctx);
+  for (const state of [proposal.state, { ...proposal.state, pending: undefined, phase: "resolved" as const }]) {
+    for (const text of ["who are u", "Who am I speaking to?", "what can you help me with?"]) {
+      const turn = await advanceAgent(state, text, ctx);
+      assert.match(turn.text, /Dellivery Assist/);
+      assert.equal(turn.action, undefined);
+      assert.equal(turn.handoff, undefined);
+      assert.deepEqual(turn.state, state);
+    }
+  }
+});
+
 test("coding requests receive a scope reply even after resolution", async () => {
   for (const phase of ["collecting", "resolved"] as const) {
     const turn = await advanceAgent({ phase, language: "en", outcome: phase === "resolved" ? "reattempt" : undefined },

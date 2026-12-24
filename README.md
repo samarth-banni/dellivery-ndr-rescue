@@ -13,7 +13,7 @@ and operations console provide the local pilot channel.
 
 ## Local setup
 
-1. Install dependencies with `pnpm install`.
+1. Install dependencies with `pnpm install` (the repo pins pnpm 11.29.1 in `package.json`).
 2. Copy `.env.example` to `.env`. Set `TMS_API_KEY` to a sandbox key. The local workspace already contains an ignored `.env` for the pilot tenant.
 3. Start PostgreSQL with `docker compose up -d postgres`. For an existing PostgreSQL server, set `DATABASE_URL` to its connection string instead.
 4. Run `pnpm db:migrate`.
@@ -24,6 +24,41 @@ and operations console provide the local pilot channel.
 Open a shipment and choose **Open customer chat** to try its browser chat.
 The root URL redirects to the Ops console. The chat is not connected to
 WhatsApp or Telegram.
+
+## Docker app
+
+The Compose file can run both PostgreSQL and the Dellivery app. After creating
+`.env` from `.env.example` and setting the sandbox key, run:
+
+```powershell
+docker compose up --build -d
+docker compose ps
+docker compose logs -f app
+```
+
+Open `http://127.0.0.1:3000/ops`. The app container runs migrations before it
+starts listening. If local `pnpm dev` already owns port 3000, stop it with
+Ctrl+C or start Compose on another local port with `$env:APP_HOST_PORT=3001`.
+The database data stays in the `postgres_data` volume. Stop the services with
+`docker compose down`; that keeps the volume. `docker compose down -v` deletes
+the local database volume.
+
+The app image excludes `.env`, Git history, dependencies from the host, and the
+private pilot pack. Compose reads optional keys from the local `.env`; do not
+commit that file.
+
+## CI
+
+`.github/workflows/ci.yml` runs on pushes and pull requests to `main`. It
+installs the locked dependencies, type checks, runs unit tests, starts a clean
+PostgreSQL 16 service, applies migrations, runs the Ops, handoff, write-recovery
+and mocked Telegram integration checks, then builds the Docker image. The
+private 300-conversation pilot pack and live TMS/model credentials are not
+needed by CI and are not uploaded to GitHub Actions.
+
+This is continuous integration plus a Docker build check. Continuous deployment
+to a public URL still needs a selected hosting provider, a managed PostgreSQL
+database, and provider secrets for the TMS/model (and Telegram, if enabled).
 
 Use `POST /api/sync` for another sync. Set `POLL_ENABLED=true` to poll periodically. The default interval is five minutes. The process shares one request limiter for the configured key. Multiple server replicas would need a shared limiter and job coordination.
 

@@ -14,5 +14,35 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+  app:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://dellivery:dellivery_local@postgres:5432/dellivery
+      HOST: 0.0.0.0
+      PORT: 3000
+      TMS_BASE_URL: ${TMS_BASE_URL:-https://d2fx6o52qv8n2b.cloudfront.net}
+      TMS_API_KEY: ${TMS_API_KEY:-}
+      POLL_ENABLED: ${POLL_ENABLED:-false}
+      POLL_INTERVAL_MS: ${POLL_INTERVAL_MS:-300000}
+      ENABLE_EVAL_HOOKS: ${ENABLE_EVAL_HOOKS:-false}
+      ENABLE_LLM: ${ENABLE_LLM:-false}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      ENABLE_GEMINI_LANGUAGE_VERIFY: ${ENABLE_GEMINI_LANGUAGE_VERIFY:-true}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+    ports:
+      - "127.0.0.1:${APP_HOST_PORT:-3000}:3000"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 volumes:
   postgres_data:

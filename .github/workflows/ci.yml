@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: dellivery
+          POSTGRES_PASSWORD: dellivery_local
+          POSTGRES_DB: dellivery
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dellivery -d dellivery"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://dellivery:dellivery_local@localhost:5432/dellivery
+      ENABLE_LLM: "false"
+      ENABLE_EVAL_HOOKS: "false"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Type check
+        run: pnpm typecheck
+      - name: Run unit tests
+        run: pnpm test
+      - name: Apply database migrations
+        run: pnpm db:migrate
+      - name: Check database integration paths
+        run: |
+          pnpm run test:ops
+          pnpm run test:handoff
+          pnpm run test:write-recovery
+          pnpm run test:telegram
+      - name: Build application image
+        run: docker build --tag dellivery-ndr-rescue:ci .

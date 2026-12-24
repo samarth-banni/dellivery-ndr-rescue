@@ -59,5 +59,5 @@ app.addHook("onClose", async () => {
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => { void app.close(); });
 }
-await app.listen({ host: "127.0.0.1", port: config.PORT });
+await app.listen({ host: config.HOST, port: config.PORT });
 process.stdout.write(`Dellivery API listening on http://127.0.0.1:${config.PORT}\n`);

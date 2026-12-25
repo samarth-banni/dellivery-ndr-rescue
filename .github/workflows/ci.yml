@@ -34,6 +34,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
       - name: Set up Node.js
@@ -51,6 +53,8 @@ jobs:
         run: pnpm run eval:language
       - name: Apply database migrations
         run: pnpm db:migrate
+      - name: Run numbered local edge checks
+        run: node tests/run-edge-plan.mjs --db
       - name: Check database integration paths
         run: |
           pnpm run test:ops

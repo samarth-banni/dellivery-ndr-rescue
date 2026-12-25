@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
+import { TmsError } from "../tms/client.ts";
 import { z } from "zod";
 import { ConversationService } from "./service.ts";
 
@@ -14,7 +15,9 @@ export function registerEvalRoutes(app: FastifyInstance, pool: Pool, base: strin
     try {
       const result = await service.start(body.data.awb, body.data.tms_api_key, base);
       return result ?? reply.code(404).send({ error: "NDR not found" });
-    } catch {
+    } catch (error) {
+      if (error instanceof TmsError && [401, 403].includes(error.status))
+        return reply.code(error.status).send({ error: "TMS credentials rejected" });
       return reply.code(502).send({ error: "Unable to start conversation" });
     }
   });

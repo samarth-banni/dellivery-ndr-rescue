@@ -4,6 +4,11 @@ import type { SupportCategory } from "./types.ts";
 // redirect flow and leave delivery scheduling and payment-mode requests alone.
 export function orderSupportCategory(text: string): SupportCategory | undefined {
   const t = text.toLowerCase().normalize("NFKC");
+  if (/\b(?:already paid|payment kar diya|(?:amount|charge) (?:is |was )?(?:wrong|incorrect))\b/iu.test(t)) return "billing";
+  if (/^(?:please )?(?:call me|give me a call)(?: please)?[.! ]*$/iu.test(t.trim())) return "order_query";
+  if (/\b(?:hurt|harm|attack) (?:the |your )?(?:rider|driver|courier)\b|\b(?:my legal rights|consumer rights|different recipient|different person|manager call me)\b/iu.test(t)) return "order_query";
+  if (/\b(?:payment link (?:has )?expired|expired payment link)\b/iu.test(t)) return "billing";
+  if (/\b(?:rescheduled (?:date|slot) is wrong|another person['’]s home)\b/iu.test(t)) return "order_query";
   const item = /\b(item|product|parcel|order|goods|shirt|shoes|phone|package|piece)\b|सामान|प्रोडक्ट|ऑर्डर|पार्सल|பொருள்|ஆர்டர்|பார்சல்|itemu|productu/iu.test(t);
   if (/\b(refund|money back)\b|रिफंड|पैसे वापस|பணம் திரும்ப|refund venum|paise wapas/iu.test(t) &&
       (item || /\b(my refund|refund status|refund for|money back)\b|रिफंड|पैसे वापस|பணம் திரும்ப/iu.test(t))) return "refund";

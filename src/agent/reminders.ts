@@ -26,7 +26,9 @@ export async function processReminders(pool: Pool, conversationId?: string) {
       if (!row) { await db.query("COMMIT"); continue; }
       await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,2))", [row.contact_ref]);
       const suppressed = await db.query("SELECT 1 FROM opt_outs WHERE contact_ref=$1", [row.contact_ref]);
-      if (suppressed.rowCount || row.human_takeover) {
+      const terminal = await db.query(`SELECT 1 FROM shipment_observations WHERE ndr_id=$1
+        AND (delivered OR lower(status) IN ('rto','rto_confirmed','returned','cancelled'))`, [row.ndr_id]);
+      if (suppressed.rowCount || row.human_takeover || terminal.rowCount) {
         await db.query("UPDATE conversations SET reminder_due_at=NULL WHERE id=$1", [id]);
       } else if (!row.reminder_sent_at) {
         const reminder = onSilence(row.context, false);

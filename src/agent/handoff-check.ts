@@ -17,7 +17,7 @@ const ndr: Ndr = {
   payment_mode: "COD", cod_amount: 100, customer: { phone: "0000000000" }, address: { city: "Pune", pincode: "411001" }
 };
 const ids = [id, `${id}-second`];
-const tms = { write: async () => ({}) } as unknown as TmsClient;
+const tms = { shipment: async () => ({status:"ndr"}), write: async () => ({}) } as unknown as TmsClient;
 const { app } = createApp(pool, tms, { evalEnabled: false, tmsBase: "https://example.invalid" });
 try {
   await pool.query(`INSERT INTO ndr_events(ndr_id,awb,brand,reason_code,attempt_no,attempted_at,

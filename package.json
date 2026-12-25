@@ -18,6 +18,7 @@
     "test:ops": "node --env-file-if-exists=.env src/ops/check.ts",
     "eval": "node src/agent/evaluate.ts",
     "eval:language": "node src/agent/evaluate-language.ts",
+    "test:edge": "node tests/run-edge-plan.mjs",
     "test": "node --test",
     "typecheck": "tsc --noEmit"
   },

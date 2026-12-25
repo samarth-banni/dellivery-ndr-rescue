@@ -86,21 +86,25 @@ export async function sendIntent(db: PoolClient, tms: TmsClient, awb: string, in
     await event(db, intent.ndr_id, "write_review_required", { action_id: intent.id });
     return { ...intent, review_required: true };
   }
-  if (intent.status === "uncertain" || intent.status === "sending") {
-    try {
-      const shipment = await tms.shipment(awb) as { timeline?: unknown[] };
-      await event(db, intent.ndr_id, "write_reconcile_checked", {
-        action_id: intent.id, timeline_entries: Array.isArray(shipment.timeline) ? shipment.timeline.length : null
-      });
-    } catch {
-      await event(db, intent.ndr_id, "write_reconcile_unavailable", { action_id: intent.id });
-    }
-  }
   const attempt = intent.attempt_count + 1;
   await db.query(`UPDATE action_intents SET status='sending',attempt_count=$2,updated_at=now(),
     next_attempt_at=now()+interval '1 minute' WHERE id=$1`, [intent.id, attempt]);
   let status: Intent["status"];
   try {
+    if (intent.kind !== "opt-out") {
+      const shipment = await tms.shipment(awb) as { awb?: string; status?: string; timeline?: unknown[] };
+      if (intent.status === "uncertain" || intent.status === "sending") {
+        await event(db, intent.ndr_id, "write_reconcile_checked", {
+          action_id: intent.id, timeline_entries: Array.isArray(shipment.timeline) ? shipment.timeline.length : null
+        });
+      }
+      const status = shipment.status?.toLowerCase();
+      if ((shipment.awb && shipment.awb !== awb) ||
+          (status && /^(?:delivered|rto(?:_.*)?|returned|cancelled)$/.test(status)) ||
+          (intent.kind === "address" && status === "out_for_delivery")) {
+        throw new TmsError(409, "Shipment state no longer permits the requested change");
+      }
+    }
     await tms.write(awb, intent.kind, intent.payload, intent.idempotency_key);
     status = "confirmed";
   } catch (error) {

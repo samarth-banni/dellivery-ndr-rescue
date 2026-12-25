@@ -30,7 +30,17 @@ function propose(state: AgentState, action: Action): TurnResult {
 }
 
 export async function advanceAgent(previous: AgentState, text: string, context: AgentContext): Promise<TurnResult> {
-  return applyPolicy(await decideTurn(previous, text, context), context.policy);
+  let pincodeUnavailable = false;
+  const checkPincode = async (pin: string) => {
+    try { return await context.checkPincode(pin); }
+    catch { pincodeUnavailable = true; return false; }
+  };
+  const result = await decideTurn(previous, text, { ...context, checkPincode });
+  if (pincodeUnavailable) {
+    const language = result.state.language;
+    return { state: { ...result.state, phase: "collecting", pending: undefined }, text: say(language, "handoff"), handoff: "order_query", skipRewrite: true };
+  }
+  return applyPolicy(result, context.policy);
 }
 
 async function decideTurn(previous: AgentState, text: string, context: AgentContext): Promise<TurnResult> {
@@ -44,7 +54,16 @@ async function decideTurn(previous: AgentState, text: string, context: AgentCont
   }
   if (state.phase === "human") return reply("");
   if (state.phase === "write_pending") return reply("");
-  if (state.phase === "closed") return reply("");
+  if (state.phase === "closed") return { ...reply(say(language, "close")), skipRewrite: true };
+  if (/\b(?:do not|don['’]t|cannot|can['’]t) (?:speak|understand) english\b/iu.test(text)) {
+    language = policyLanguage("hi", context.policy);
+    return { state: { ...state, language }, text: language === "hi" ? "आप हिंदी या தமிழ் में जवाब दे सकते हैं।" : say(language, "greeting"), skipRewrite: true };
+  }
+  if (/[\p{Script=Bengali}\p{Script=Gujarati}]/u.test(text) && !/[\p{Script=Tamil}\p{Script=Devanagari}]/u.test(text)) {
+    language = policyLanguage("en", context.policy);
+    const response = language === "en" ? "I can help in English, Hindi, Hinglish or Tamil. Which language works for you?" : say(language, "greeting");
+    return { state: { ...state, language }, text: response, skipRewrite: true };
+  }
   const checkIn = checkInLanguage(text);
   if (checkIn) {
     language = policyLanguage(checkIn, context.policy);
@@ -120,7 +139,7 @@ async function decideTurn(previous: AgentState, text: string, context: AgentCont
   if (state.pending && state.phase === "confirming") {
     if (isConfirmation(text)) {
       const action = state.pending;
-      if (action.kind === "reattempt" && !allowedDate(action.date, context.now)) {
+      if (action.kind === "reattempt" && (!allowedDate(action.date, context.now) || context.policy?.unavailableDates?.includes(action.date))) {
         state = { language, phase: "collecting" };
         return reply(say(language, "date"));
       }
@@ -137,6 +156,10 @@ async function decideTurn(previous: AgentState, text: string, context: AgentCont
     }
     state = { ...state, phase: "collecting", pending: undefined };
   }
+  const slotChoices = new Set(text.toLowerCase().match(/\b(?:morning|afternoon|evening)\b/g));
+  if (slotChoices.size > 1 || /\b\d{1,2}\/\d{1,2}\/\d{2,4}\b|\b\d{1,2}\s+baje\b/iu.test(text)) {
+    return { state: { language, phase: "collecting" }, text: say(language, "date") };
+  }
   const schedule = extractSchedule(text, context.now);
   if ((schedule.date || schedule.slot) && rejectsSchedule(text)) {
     state = { language, phase: "collecting" };
@@ -149,8 +172,19 @@ async function decideTurn(previous: AgentState, text: string, context: AgentCont
   if (wantsRto(text)) return propose(state, { kind: "rto" });
   if (wantsPrepaid(text)) return propose(state, { kind: "payment-mode" });
 
+  if (/^(?:any\s*time|any slot)[.! ]*$/iu.test(text.trim())) return reply(say(language, "date"));
   const address = extractAddress(text);
+  if (address.line1 && address.line1.length > 500) {
+    return { state: { language, phase: "collecting" }, text: say(language, "address"), skipRewrite: true };
+  }
+  if (new Set(text.match(/\b\d{6}\b/g)).size > 1) {
+    state = { language, phase: "collecting", partial: { ...state.partial, ...address, pincode: undefined } };
+    return reply(say(language, "choosePin"));
+  }
   if ((context.reason === "ADDRESS_ISSUE" || address.line1 || state.partial?.line1) && (address.line1 || address.landmark || address.pincode)) {
+    if (context.policy && !context.policy.actions.includes("address")) {
+      return { state: { language, phase: "collecting" }, text: say(language, "handoff"), handoff: "order_query" };
+    }
     const partial = { ...state.partial, ...address };
     state = { ...state, phase: "collecting", partial, outcome: undefined };
     if (partial.pincode && (partial.pincode.length !== 6 || !(await context.checkPincode(partial.pincode)))) {
@@ -176,7 +210,7 @@ async function decideTurn(previous: AgentState, text: string, context: AgentCont
     }
     const partial = { ...state.partial, ...schedule };
     state = { ...state, phase: "collecting", partial, outcome: undefined };
-    if (partial.date && !allowedDate(partial.date, context.now)) return reply(say(language, "date"));
+    if (partial.date && (!allowedDate(partial.date, context.now) || context.policy?.unavailableDates?.includes(partial.date))) return reply(say(language, "date"));
     if (partial.date && partial.slot) {
       return propose(state, {
         kind: "reattempt", date: partial.date, slot: partial.slot, dayOffset: dayOffset(partial.date, context.now)
@@ -184,8 +218,8 @@ async function decideTurn(previous: AgentState, text: string, context: AgentCont
     }
     return reply(say(language, "date"));
   }
-  if (isConfirmation(text) || isNegative(text)) return reply(say(language, "clarify"));
-  if (/^(?:(?:hi|hello)[, ]+)?(?:help(?: me)?|what happened|what is the (?:issue|problem)|why did delivery fail|kya hua|क्या हुआ|என்ன ஆச்சு|enna aachu)[?.! ]*$/iu.test(text.trim())) {
+  if (isConfirmation(text) || isNegative(text)) return reply(say(language, "details"));
+  if (/^(?:(?:hi|hello)[, ]+)?(?:help(?: me)?|what happened|what is the (?:issue|problem)|why did (?:the |my )?delivery fail|kya hua|क्या हुआ|என்ன ஆச்சு|enna aachu)[?.! ]*$/iu.test(text.trim())) {
     return reply(say(language, reasonPrompt[context.reason as keyof typeof reasonPrompt] ?? "details"));
   }
   const mentionsOrder = /\b(?:orders?|delivery|deliver|courier|parcel|shipment|tracking|address|package|pincode|cashless|payment|prepaid|upi|refund|item|product)\b|ऑर्डर|डिलीवरी|पार्सल|भुगतान|ஆர்டர்|டெலிவரி|பார்சல்|முகவரி/iu.test(text);

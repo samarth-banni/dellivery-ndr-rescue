@@ -5,6 +5,7 @@ import type { Language, TurnResult } from "./types.ts";
 const schema = z.object({
   tone: z.enum(["standard", "formal"]).default("standard"),
   languages: z.array(z.enum(["en", "hi", "hinglish", "ta"])).min(1),
+  unavailableDates: z.array(z.iso.date()).optional(),
   actions: z.array(z.enum(["reattempt", "address", "payment-mode", "rto"]))
 }).strict();
 export type BrandPolicy = z.infer<typeof schema>;

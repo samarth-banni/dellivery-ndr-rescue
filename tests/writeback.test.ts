@@ -46,7 +46,7 @@ test("a lost successful response is replayed with the original key and payload",
 
 test("permanent rejection stops and repeated uncertainty requires review", async () => {
   const { db } = database();
-  const rejected = { write: async () => { throw new TmsError(400, "rejected"); } } as unknown as TmsClient;
+  const rejected = { shipment: async () => ({status:"ndr"}), write: async () => { throw new TmsError(400, "rejected"); } } as unknown as TmsClient;
   assert.equal((await sendIntent(db, rejected, "awb-1", initial)).status, "failed");
   const unavailable = {
     shipment: async () => ({ timeline: [] }),

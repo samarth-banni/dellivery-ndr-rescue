@@ -166,3 +166,7 @@ a browser pilot channel. A public deployment still needs its production
 channel, access plan, database and TMS configuration. Telegram backup is
 implemented but remains disabled until bot credentials are configured; it also
 requires a public HTTPS webhook and operator access control before deployment.
+
+### Local edge-case checks
+
+Run `node --env-file=.env tests/run-edge-plan.mjs --db` after the PostgreSQL migrations. It uses synthetic shipments, simulated TMS and Gemini responses, and writes a numbered report to `docs/edge-plan-results.md`. The same checks run in CI. Brand policies accept an optional `unavailableDates` list of ISO dates in IST for whole-day closures.

@@ -82,7 +82,9 @@ export class TmsClient {
         });
         if (response.ok) {
           const text = await response.text();
-          return text ? JSON.parse(text) : {};
+          const data = text ? JSON.parse(text) : {};
+          if (data?.error || data?.success === false) throw new TmsError(response.status, "TMS reported an unsuccessful operation");
+          return data;
         }
         if (response.status !== 429 && response.status < 500) {
           throw new TmsError(response.status, `TMS returned HTTP ${response.status}`);
@@ -109,7 +111,8 @@ export class TmsClient {
 
   async findNdr(awb: string): Promise<Ndr | null> {
     const result = pageSchema.parse(await this.request(`/v1/ndr?awb=${encodeURIComponent(awb)}&page=1&per_page=50`));
-    return result.data.find(ndr => ndr.awb === awb) ?? null;
+    return result.data.filter(ndr => ndr.awb === awb).sort((a, b) =>
+      b.attempt_no - a.attempt_no || Date.parse(b.attempted_at) - Date.parse(a.attempted_at))[0] ?? null;
   }
 
   async shipment(awb: string): Promise<unknown> {
@@ -122,6 +125,15 @@ export class TmsClient {
   }
 
   async write(awb: string, kind: WriteKind, payload: Record<string, unknown>, key: string): Promise<unknown> {
-    return this.request(`/v1/shipments/${encodeURIComponent(awb)}/${kind}`, payload, key);
+    try {
+      return await this.request(`/v1/shipments/${encodeURIComponent(awb)}/${kind}`, payload, key);
+    } catch (error) {
+      if (!(error instanceof TmsError) || error.status !== 409) throw error;
+      const shipment = await this.shipment(awb) as { timeline?: { idempotency_key?: string; status?: string }[] };
+      const confirmed = shipment?.timeline?.some(entry =>
+        entry?.idempotency_key === key && entry.status === "confirmed");
+      if (confirmed) return shipment;
+      throw error;
+    }
   }
 }

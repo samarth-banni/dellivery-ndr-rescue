@@ -67,3 +67,24 @@ test("reads the pagination envelope", async () => {
   assert.equal((await client.page(2)).next_page, null);
   assert.match(url, /page=2/);
 });
+
+test("verified writes require matching shipment state for each action", async () => {
+  const address = { line1: "Flat 1", landmark: "Park", city: "Pune", pincode: "411001" };
+  const slot = { date: "2026-12-25", slot: "morning" };
+  const fixtures = [
+    ["reattempt", slot, { next_attempt: slot }],
+    ["address", address, { address }],
+    ["payment-mode", { mode: "prepaid" }, { payment_mode: "prepaid_pending" }],
+    ["rto", { reason: "confirmed" }, { status: "rto_confirmed" }],
+    ["opt-out", {}, { opted_out: true }]
+  ] as const;
+  for (const [kind, payload, expected] of fixtures) {
+    let awb = "fixture";
+    const client = new TmsClient("https://test.invalid", "fixture", { limiter, pause,
+      fetcher: async (_, init) => ok(init?.method === "POST" ? {} : { awb, ...expected })
+    });
+    await client.writeVerified(awb, kind, payload, "stable");
+    awb = "wrong";
+    await assert.rejects(client.writeVerified("fixture", kind, payload, "stable"), /could not be verified/);
+  }
+});

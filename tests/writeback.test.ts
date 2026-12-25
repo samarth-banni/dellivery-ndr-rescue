@@ -25,7 +25,7 @@ test("a lost successful response is replayed with the original key and payload",
   const committed = new Set<string>();
   const tms = {
     shipment: async () => ({ timeline: [{ event: "reattempt" }] }),
-    write: async (_awb: string, _kind: string, payload: Record<string, unknown>, key: string) => {
+    writeVerified: async (_awb: string, _kind: string, payload: Record<string, unknown>, key: string) => {
       writes.push({ payload, key });
       if (!committed.has(key)) {
         committed.add(key);
@@ -46,11 +46,11 @@ test("a lost successful response is replayed with the original key and payload",
 
 test("permanent rejection stops and repeated uncertainty requires review", async () => {
   const { db } = database();
-  const rejected = { shipment: async () => ({status:"ndr"}), write: async () => { throw new TmsError(400, "rejected"); } } as unknown as TmsClient;
+  const rejected = { shipment: async () => ({status:"ndr"}), writeVerified: async () => { throw new TmsError(400, "rejected"); } } as unknown as TmsClient;
   assert.equal((await sendIntent(db, rejected, "awb-1", initial)).status, "failed");
   const unavailable = {
     shipment: async () => ({ timeline: [] }),
-    write: async () => { throw new TmsError(429, "busy"); }
+    writeVerified: async () => { throw new TmsError(429, "busy"); }
   } as unknown as TmsClient;
   const result = await sendIntent(db, unavailable, "awb-1", { ...initial, status: "uncertain", attempt_count: 4 });
   assert.equal(result.status, "uncertain");
@@ -62,7 +62,7 @@ test("a crash during sending reuses the persisted key on recovery", async () => 
   let key = "";
   const tms = {
     shipment: async () => ({ timeline: [] }),
-    write: async (_awb: string, _kind: string, _payload: unknown, supplied: string) => { key = supplied; }
+    writeVerified: async (_awb: string, _kind: string, _payload: unknown, supplied: string) => { key = supplied; }
   } as unknown as TmsClient;
   const result = await sendIntent(db, tms, "awb-1", { ...initial, status: "sending", attempt_count: 1 });
   assert.equal(result.status, "confirmed");

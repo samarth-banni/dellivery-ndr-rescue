@@ -124,6 +124,33 @@ export class TmsClient {
     return this.request(`/v1/pincodes/${pin}`);
   }
 
+  async writeVerified(awb: string, kind: WriteKind, payload: Record<string, unknown>, key: string) {
+    await this.write(awb, kind, payload, key);
+    let observed;
+    try {
+      observed = await this.shipment(awb) as {
+        awb?: string; next_attempt?: Record<string, unknown>; address?: Record<string, unknown>;
+        payment_mode?: string; status?: string; opted_out?: boolean;
+      };
+    } catch {
+      throw new Error("TMS write acknowledged; shipment read-back unavailable");
+    }
+    let matches = false;
+    switch (kind) {
+      case "reattempt":
+        matches = observed?.next_attempt?.date === payload.date && observed?.next_attempt?.slot === payload.slot;
+        break;
+      case "address":
+        matches = Object.entries(payload).every(([field, value]) => observed?.address?.[field] === value);
+        break;
+      case "payment-mode": matches = ["prepaid_pending", "prepaid"].includes(observed?.payment_mode?.toLowerCase() ?? ""); break;
+      case "rto": matches = /^(?:rto(?:_.*)?|returned)$/i.test(observed?.status ?? ""); break;
+      case "opt-out": matches = observed?.opted_out === true; break;
+    }
+    if (!matches || (observed.awb !== undefined && observed.awb !== awb))
+      throw new Error("Acknowledged TMS change could not be verified");
+  }
+
   async write(awb: string, kind: WriteKind, payload: Record<string, unknown>, key: string): Promise<unknown> {
     try {
       return await this.request(`/v1/shipments/${encodeURIComponent(awb)}/${kind}`, payload, key);

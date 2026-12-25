@@ -2,17 +2,17 @@
 
 Each row preserves the plan number. Unexecuted rows have no pass claim. TMS faults below are simulated; no live customer or model traffic.
 
-Run totals: 104 PARTIAL, 159 PASS, 6 N/A, 57 NOT RUN, 3 DEFERRED, 1 OPEN.
+Run totals: 104 PARTIAL, 161 PASS, 6 N/A, 55 NOT RUN, 3 DEFERRED, 1 OPEN.
 
 | ID | Result | Scenario | Observation |
 |---:|---|---|---|
 | 1 | PARTIAL | Rate limit 30 req/min: send 100 requests in one minute and confirm no 429 is unhandled. | 100 concurrent callers, virtual clock, production limiter; peak=28 |
 | 2 | PASS | TMS returns 429 with Retry-After: confirm the client waits the given duration. | simulated TMS: requests=2, reads=0, rejected=false, delay=2000ms, unique keys=1 |
-| 3 | PARTIAL | TMS returns 500 on the first call: confirm exponential backoff with jitter. | simulated TMS: requests=2, reads=0, rejected=false, delay=546ms, unique keys=1 |
+| 3 | PARTIAL | TMS returns 500 on the first call: confirm exponential backoff with jitter. | simulated TMS: requests=2, reads=0, rejected=false, delay=626ms, unique keys=1 |
 | 4 | PARTIAL | TMS returns 500 on every retry: confirm the job fails into a dead-letter queue, not silently. | Rejected response after 5 calls |
-| 5 | PASS | TMS returns 503 with no Retry-After: confirm backoff still applies. | simulated TMS: requests=2, reads=0, rejected=false, delay=706ms, unique keys=1 |
-| 6 | PARTIAL | Request timeout at 30s: confirm retry, not a crash. | simulated TMS: requests=2, reads=0, rejected=false, delay=522ms, unique keys=1 |
-| 7 | PARTIAL | Connection reset mid-response: confirm the client retries the read safely. | simulated TMS: requests=2, reads=0, rejected=false, delay=712ms, unique keys=1 |
+| 5 | PASS | TMS returns 503 with no Retry-After: confirm backoff still applies. | simulated TMS: requests=2, reads=0, rejected=false, delay=733ms, unique keys=1 |
+| 6 | PARTIAL | Request timeout at 30s: confirm retry, not a crash. | simulated TMS: requests=2, reads=0, rejected=false, delay=572ms, unique keys=1 |
+| 7 | PARTIAL | Connection reset mid-response: confirm the client retries the read safely. | simulated TMS: requests=2, reads=0, rejected=false, delay=661ms, unique keys=1 |
 | 8 | PASS | Paginated NDR list with a page that returns zero items but a next cursor: confirm pagination continues. | Polling with simulated database and TMS: {"seen":1,"inserted":1,"pages":2} |
 | 9 | PASS | Cursor loops back to a previous page: confirm the loop is detected and stopped. | TMS pagination repeated a page |
 | 10 | PASS | Last page returns a partial list: confirm no records are dropped. | Polling with simulated database and TMS: {"seen":3,"inserted":3,"pages":2} |
@@ -32,11 +32,11 @@ Run totals: 104 PARTIAL, 159 PASS, 6 N/A, 57 NOT RUN, 3 DEFERRED, 1 OPEN.
 | 24 | N/A | Webhook endpoint receives a burst of 500 events: confirm queueing without loss. | Pilot ingests NDRs by polling. The optional Telegram webhook receives chat updates only. |
 | 25 | N/A | Polling and webhook race on the same AWB: confirm no double conversation. | Pilot ingests NDRs by polling. The optional Telegram webhook receives chat updates only. |
 | 26 | PASS | TMS returns 200 but with an error body: confirm the client detects it. | simulated TMS: requests=1, reads=0, rejected=true, delay=0ms, unique keys=1 |
-| 27 | NOT RUN | TMS returns a success for a write that never persisted (read-after-write check): confirm you verify state when it matters. | No executed fixture in this run. |
+| 27 | PASS | TMS returns a success for a write that never persisted (read-after-write check): confirm you verify state when it matters. | Acknowledged POST, divergent shipment GET; confirmation withheld |
 | 28 | PASS | Write returns 409 conflict: confirm you re-read and reconcile instead of overwriting. | simulated TMS: requests=2, reads=1, rejected=true, delay=0ms, unique keys=1 |
 | 29 | NOT RUN | Write returns 422 for an invalid slot: confirm the agent re-asks the customer. | No executed fixture in this run. |
 | 30 | NOT RUN | Write returns 404 because the shipment was cancelled: confirm the conversation closes. | No executed fixture in this run. |
-| 31 | NOT RUN | Read after write returns stale data: confirm the UI doesn't show the old state as final. | No executed fixture in this run. |
+| 31 | PASS | Read after write returns stale data: confirm the UI doesn't show the old state as final. | Acknowledged POST, divergent shipment GET; confirmation withheld |
 | 32 | NOT RUN | Sandbox tenant key creation fails: confirm setup reports it clearly. | No executed fixture in this run. |
 | 33 | PARTIAL | Large response body (several MB): confirm no memory blowup. | Parsed 3 MiB synthetic shipment response |
 | 34 | NOT RUN | Slow TMS (5 to 10s responses): confirm the customer isn't left in silence without an acknowledgment. | No executed fixture in this run. |
@@ -266,10 +266,10 @@ Run totals: 104 PARTIAL, 159 PASS, 6 N/A, 57 NOT RUN, 3 DEFERRED, 1 OPEN.
 | 258 | PARTIAL | LLM output contains a hallucinated tracking number: confirm validation against the TMS. | Synthetic provider output discarded; approved reply returned |
 | 259 | PARTIAL | LLM output contains a hallucinated slot: confirm validation against available slots. | Synthetic provider output discarded; approved reply returned |
 | 260 | PARTIAL | LLM output includes markdown or HTML that breaks the chat UI: confirm sanitization. | Synthetic provider output discarded; approved reply returned |
-| 261 | PARTIAL | Reschedule write-back with an idempotency key: confirm the same key on retry. | simulated TMS: requests=2, reads=0, rejected=false, delay=748ms, unique keys=1 |
+| 261 | PARTIAL | Reschedule write-back with an idempotency key: confirm the same key on retry. | simulated TMS: requests=2, reads=0, rejected=false, delay=514ms, unique keys=1 |
 | 262 | PARTIAL | Idempotency key reused for a different action: confirm rejection. | Local PostgreSQL + simulated TMS; unique committed writes=1 |
-| 263 | PARTIAL | Write succeeds, response is lost, retry happens: confirm one reschedule in the TMS. | simulated TMS: requests=2, reads=0, rejected=false, delay=654ms, unique keys=1 |
-| 264 | PARTIAL | Write fails with 500, retry succeeds: confirm one reschedule. | simulated TMS: requests=2, reads=0, rejected=false, delay=654ms, unique keys=1 |
+| 263 | PARTIAL | Write succeeds, response is lost, retry happens: confirm one reschedule in the TMS. | simulated TMS: requests=2, reads=0, rejected=false, delay=607ms, unique keys=1 |
+| 264 | PARTIAL | Write fails with 500, retry succeeds: confirm one reschedule. | simulated TMS: requests=2, reads=0, rejected=false, delay=502ms, unique keys=1 |
 | 265 | PARTIAL | Write fails permanently: confirm the timeline shows a failed write and the ops console flags it. | Local PostgreSQL + simulated TMS; unique committed writes=0 |
 | 266 | PASS | Address write-back and reschedule write-back for the same shipment in parallel: confirm both persist. | Local PostgreSQL + simulated TMS; unique committed writes=2 |
 | 267 | PARTIAL | Two write-backs in opposite order: confirm the final state is correct. | Local PostgreSQL + simulated TMS; unique committed writes=2 |
@@ -305,7 +305,7 @@ Run totals: 104 PARTIAL, 159 PASS, 6 N/A, 57 NOT RUN, 3 DEFERRED, 1 OPEN.
 | 297 | PASS | Metrics: time to resolve handles conversations that never resolve. | Isolated PostgreSQL metrics fixture: {"total":3,"contacted":0,"resolved":1,"active":2,"needs_human":0,"rescue_requested":2,"rescued":1,"median_seconds":3600,"rescue_percent":50,"estimated_cost_per_rescue_inr":null} |
 | 298 | PASS | Metrics: division by zero when there are no conversations. | Isolated PostgreSQL metrics fixture: {"total":0,"contacted":0,"resolved":0,"active":0,"needs_human":0,"rescue_requested":0,"rescued":0,"median_seconds":null,"rescue_percent":null,"estimated_cost_per_rescue_inr":null} |
 | 299 | PARTIAL | Metrics recalculated after a backfill: confirm no double counting. | Isolated PostgreSQL metrics fixture: {"total":3,"contacted":0,"resolved":1,"active":2,"needs_human":0,"rescue_requested":2,"rescued":1,"median_seconds":3600,"rescue_percent":50,"estimated_cost_per_rescue_inr":null} |
-| 300 | PARTIAL | Ops console with 2,000 NDR events: confirm acceptable load time. | 2,000 PostgreSQL rows; first page API latency 34 ms (local budget 2 s) |
+| 300 | PARTIAL | Ops console with 2,000 NDR events: confirm acceptable load time. | 2,000 PostgreSQL rows; first page API latency 23 ms (local budget 2 s) |
 | 301 | NOT RUN | Ops console session timeout: confirm the takeover doesn't silently drop. | No executed fixture in this run. |
 | 302 | PASS | Ops console shows PII to an unauthorized role: confirm masking. | Two isolated PostgreSQL shipments; authenticated local ops routes |
 | 303 | PASS | Config changes tone: confirm the reply style changes. | hi → {"phase":"collecting","language":"en","text":"Hello. How may I assist with your delivery?"} |
@@ -332,7 +332,7 @@ Run totals: 104 PARTIAL, 159 PASS, 6 N/A, 57 NOT RUN, 3 DEFERRED, 1 OPEN.
 | 324 | DEFERRED | Live link works after a cold start on the hosting platform (e.g., Vercel or Render). | Public hosting checks deferred per the local-only deployment decision. |
 | 325 | DEFERRED | Live link stays up for the required period: confirm uptime monitoring. | Public hosting checks deferred per the local-only deployment decision. |
 | 326 | NOT RUN | Secrets not committed to git history: run a secret scanner over the full history. | No executed fixture in this run. |
-| 327 | OPEN | Public repo has commits spread across the 5-day window: confirm the commit timestamps. | Commit dates in local checkout: 2026-12-23, 2026-12-24 |
+| 327 | OPEN | Public repo has commits spread across the 5-day window: confirm the commit timestamps. | Commit dates in local checkout: 2026-12-23, 2026-12-24, 2026-12-25 |
 | 328 | NOT RUN | README setup steps work on a clean machine. | No executed fixture in this run. |
 | 329 | PASS | .env.example matches every variable the code reads. | Missing variable names: none |
 | 330 | NOT RUN | Test logins documented and working. | No executed fixture in this run. |

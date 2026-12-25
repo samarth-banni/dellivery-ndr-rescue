@@ -39,6 +39,18 @@ export function registerExtraCases(cases) {
       }catch(e){return [id===14?e.status===403&&calls===2:id===17?calls===1:calls===5,"Rejected response after "+calls+" calls"];}
     });
   }
+  for(const id of [27,31]){
+    cases.set(id,async()=>{
+      let posts=0, reads=0;
+      const tms=new TmsClient("https://example.invalid","fixture",{limiter:{acquire:async()=>{}},fetcher:async(_,req)=>{
+        if(req.method==="POST"){posts++;return Response.json({ok:true});}
+        reads++;return Response.json({awb:"fixture",next_attempt:id===31?{date:"2026-12-23",slot:"evening"}:null});
+      }});
+      try{await tms.writeVerified("fixture","reattempt",{date:"2026-12-23",slot:"morning"},"fixture-key");}
+      catch(e){return [posts===1&&reads===1&&e.message.includes("verified"),"Acknowledged POST, divergent shipment GET; confirmation withheld"];}
+      return [false,"Unexpected confirmation"];
+    });
+  }
   cases.set(322,()=>{
     const env={...process.env};delete env.DATABASE_URL;
     const result=spawnSync(process.execPath,["src/config.ts"],{encoding:"utf8",env});

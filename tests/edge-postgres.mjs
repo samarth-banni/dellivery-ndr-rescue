@@ -13,7 +13,7 @@ export function registerDatabaseCases(cases) {
       const key=randomUUID(), ids=[], writes=new Map();
       const tms={
         pincode:async()=>({valid:true,serviceable:true}),
-        write:async(awb,kind,payload,key)=>{
+        writeVerified:async(awb,kind,payload,key)=>{
           if(id===190||id===265)throw Error("Synthetic provider unavailable");
           writes.set(key,{awb,kind,payload});
           if([139,216,311].includes(id) && !retried){retried=true;throw Error("simulated lost response");}

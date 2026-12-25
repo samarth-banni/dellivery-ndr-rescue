@@ -105,7 +105,7 @@ export async function sendIntent(db: PoolClient, tms: TmsClient, awb: string, in
         throw new TmsError(409, "Shipment state no longer permits the requested change");
       }
     }
-    await tms.write(awb, intent.kind, intent.payload, intent.idempotency_key);
+    await tms.writeVerified(awb, intent.kind, intent.payload, intent.idempotency_key);
     status = "confirmed";
   } catch (error) {
     status = error instanceof TmsError && error.status >= 400 && error.status < 500

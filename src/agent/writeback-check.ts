@@ -13,7 +13,7 @@ const committed = new Set<string>();
 const calls = new Map<string, number>();
 const tms = {
   shipment: async () => ({ timeline: [] }),
-  write: async (_awb: string, _kind: string, _payload: unknown, key: string) => {
+  writeVerified: async (_awb: string, _kind: string, _payload: unknown, key: string) => {
     calls.set(key, (calls.get(key) ?? 0) + 1);
     if (!committed.has(key)) {
       committed.add(key);

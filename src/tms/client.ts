@@ -49,7 +49,7 @@ function limiterFor(key: string) {
 }
 
 export class TmsClient {
-  private readonly base: string;
+  readonly base: string;
   private readonly key: string;
   private readonly fetcher: typeof fetch;
   private readonly limiter: Pick<RateLimiter, "acquire">;

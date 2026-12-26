@@ -7,7 +7,7 @@ import { sendIntent } from "../src/agent/writeback.ts";
 const initial = {
   id: "action-1", ndr_id: "ndr-1", conversation_id: "chat-1", kind: "reattempt" as const,
   payload: { date: "2026-12-23", slot: "morning" }, idempotency_key: "stable-key",
-  status: "pending" as const, attempt_count: 0, review_required: false
+  status: "pending" as const, attempt_count: 0, review_required: false, rejection: null
 };
 
 function database() {

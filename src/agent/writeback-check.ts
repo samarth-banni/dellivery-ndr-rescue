@@ -56,6 +56,44 @@ try {
   assert.equal(committed.size, 8);
   assert.ok([...calls.values()].every(count => count === 2));
   console.log("Eight concurrent shipments recovered with one committed write each.");
+  const ndr = ndrs[0];
+  const [owner] = conversations;
+  const action = { kind: "reattempt", date: "2026-12-23", slot: "evening", dayOffset: 1 } as const;
+  async function enqueue(id: string, booking: AgentState["pending"] = action) {
+    assert.ok(booking);
+    const db = await pool.connect();
+    try {
+      return await queueAction(db, ndr, id, ndr, booking, { language: "en", phase: "write_pending", pending: booking });
+    } finally { db.release(); }
+  }
+  const concurrent = await Promise.all(Array.from({ length: 20 }, () => enqueue(owner)));
+  const next = concurrent[0];
+  assert.ok(next && !committed.has(next.idempotency_key));
+  assert.ok(concurrent.every(item => item?.id === next.id));
+  assert.equal(await enqueue(owner, { ...action, slot: "morning" }), null);
+  const history = await pool.query("SELECT status FROM action_intents WHERE ndr_id=$1 AND superseded_at IS NOT NULL", [ndr]);
+  assert.deepEqual(history.rows, [{ status: "confirmed" }]);
+  const other = await pool.query("INSERT INTO conversations(ndr_id,origin,state,contact_ref) VALUES ($1,'eval','collecting','second') RETURNING id", [ndr]);
+  const isolated = await enqueue(other.rows[0].id);
+  assert.ok(isolated && isolated.idempotency_key !== next.idempotency_key);
+  await assert.rejects(pool.query("UPDATE action_intents SET idempotency_key=$1 WHERE id=$2",
+    [next.idempotency_key, isolated.id]), { code: "23505" });
+  const ret = await pool.query("INSERT INTO conversations(ndr_id,origin,state,contact_ref) VALUES ($1,'eval','collecting','third') RETURNING id", [ndr]);
+  const rto = await enqueue(ret.rows[0].id, { kind: "rto" });
+  assert.ok(rto);
+  const client = await pool.connect();
+  try {
+    const lost = await sendIntent(client, tms, ndr, rto);
+    assert.equal(lost.status, "uncertain");
+    const recovered = {
+      ...tms,
+      shipment: async () => ({ awb: ndr, status: "rto", timeline: [{ idempotency_key: rto.idempotency_key, status: "confirmed" }] })
+    } as unknown as TmsClient;
+    assert.equal((await sendIntent(client, recovered, ndr, lost)).status, "confirmed");
+    assert.equal(calls.get(rto.idempotency_key), 1);
+    console.log("RTO recovered from the confirmed timeline without another write.");
+  } finally { client.release(); }
+  console.log("20 simultaneous reschedules shared one fresh key. Tenant isolation and duplicate rejection passed.");
 } finally {
   try {
     await pool.query("DELETE FROM write_attempts WHERE action_id IN (SELECT id FROM action_intents WHERE ndr_id=ANY($1))", [ndrs]);

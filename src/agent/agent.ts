@@ -16,7 +16,7 @@ export function startAgent(reason: string, preferred?: string | null) {
 }
 
 const reasonPrompt = {
-  CUSTOMER_NOT_REACHABLE: "unreachable", FUTURE_DELIVERY_REQUESTED: "future",
+  CUSTOMER_NOT_REACHABLE: "unreachable", DOOR_LOCKED: "unreachable", FUTURE_DELIVERY_REQUESTED: "future",
   ADDRESS_ISSUE: "address", COD_NOT_READY: "cod", CUSTOMER_REFUSED: "refused"
 } as const;
 
@@ -108,6 +108,12 @@ async function decideTurn(previous: AgentState, text: string, context: AgentCont
   if (isOffTopic(text)) {
     if (state.phase !== "resolved") state = { language, phase: "collecting", outcome: "redirect" };
     return { ...reply(say(language, "redirect")), skipRewrite: true };
+  }
+  if (state.phase === "resolved" && state.outcome === "reattempt") {
+    const requested = extractSchedule(text, context.now);
+    if ((requested.date && requested.slot) || /\breschedule\b/i.test(text)) {
+      state = { language, phase: "collecting" };
+    }
   }
   if (state.phase === "resolved") {
     const category = orderSupportCategory(text);
@@ -219,6 +225,7 @@ async function decideTurn(previous: AgentState, text: string, context: AgentCont
     return reply(say(language, "date"));
   }
   if (isConfirmation(text) || isNegative(text)) return reply(say(language, "details"));
+  if (context.reason === "NOT_ORDERED" && /^why did (?:the |my )?delivery fail[?.! ]*$/i.test(text.trim())) return reply("Did you place this order?");
   if (/^(?:(?:hi|hello)[, ]+)?(?:help(?: me)?|what happened|what is the (?:issue|problem)|why did (?:the |my )?delivery fail|kya hua|क्या हुआ|என்ன ஆச்சு|enna aachu)[?.! ]*$/iu.test(text.trim())) {
     return reply(say(language, reasonPrompt[context.reason as keyof typeof reasonPrompt] ?? "details"));
   }
@@ -257,7 +264,15 @@ async function decideTurn(previous: AgentState, text: string, context: AgentCont
   return { state, text: say(language, "redirect"), skipRewrite: true };
 }
 
-export function finishAction(state: AgentState, action: Action, success: boolean): TurnResult {
+export function finishAction(state: AgentState, action: Action, success: boolean, rejection?: number | null): TurnResult {
+  if (!success && rejection === 404) {
+    const language = state.language;
+    return { state: { language, phase: "closed", outcome: "close_politely" }, text: say(language, "close") };
+  }
+  if (!success && rejection === 422 && (action.kind === "address" || action.kind === "reattempt")) {
+    return { state: { language: state.language, phase: "collecting" },
+      text: say(state.language, action.kind === "address" ? "address" : "unreachable") };
+  }
   const outcomes = {
     reattempt: "reattempt", address: "address_update", "payment-mode": "prepaid", rto: "rto", "opt-out": "opt_out"
   } as const;

@@ -15,3 +15,7 @@ const environment = z.object({
 });
 
 export const config = environment.parse(process.env);
+
+if (process.env.VERCEL && config.TMS_BASE_URL !== "https://d2fx6o52qv8n2b.cloudfront.net") {
+  throw new Error("The pilot requires the sandbox TMS");
+}

@@ -1,7 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "fastify",
-  "crons": [{ "path": "/api/cron/maintenance", "schedule": "* * * * *" }],
   "git": {
     "deploymentEnabled": false
   },

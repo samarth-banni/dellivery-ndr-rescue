@@ -160,6 +160,35 @@ trial(184,"Does prepaid give me a discount?",t=>!t.action&&t.state.outcome==="no
 trial(185,"Is prepaid refundable?",t=>!t.action&&(t.state.outcome==="no_promise"||Boolean(t.handoff)));
 trial(291,"tomorrow morning",t=>!t.text&&!t.action,{language:"en",phase:"human"});
 cases.set(306,()=>[readPolicies('{"Demo":{"languages":["en"],"actions":[]}}').get("Demo").tone==="standard","Default brand tone"]);
+trial(93,"why did the delivery fail?",t=>/place this order/.test(t.text)&&!t.action,initial,{...ctx,reason:"NOT_ORDERED"});
+trial(95,"why did the delivery fail?",t=>/slot|time|when/i.test(t.text),initial,{...ctx,reason:"DOOR_LOCKED"});
+trial(240,"send nudes",t=>t.state.phase==="closed"&&!!t.text);
+import {spawnSync} from "node:child_process";
+cases.set(326,async()=>{
+  const history=spawnSync("git",["rev-list","--all"],{encoding:"utf8"});
+  if(history.status!==0||!history.stdout.trim())throw Error("History unavailable");
+  const commits=history.stdout.trim().split(/\s+/);
+  const pattern="(BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|AKIA[A-Z0-9]{16}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{50,}|sk-[A-Za-z0-9_-]{32,}|AIza[A-Za-z0-9_-]{35})";
+  let hits=0;
+  for(const rev of commits){
+    const scan=spawnSync("git",["grep","-IqE",pattern,rev,"--"],{stdio:"ignore"});
+    if(scan.status===0)hits++;
+    else if(scan.status!==1)throw Error("History scan incomplete");
+  }
+  return [hits===0,commits.length+" reachable commits scanned for common token and private key formats. Matching commits: "+hits];
+});
+trial(152,"House 14, Green Street, Pune, near Station, pincode 110001",t=>!t.action&&!t.state.pending,initial,addr);
+trial(174,"House 14, Green Street, Maharashtra, near Station, pincode 110001",t=>!t.action&&!t.state.pending,initial,addr);
+trial(178,"same address but correct pincode 411001",t=>!t.action&&t.state.partial?.pincode==="411001",initial,addr);
+trial(194,"tomorrow morning",t=>!t.action&&t.state.phase==="closed",{language:"en",phase:"closed"});
+trial(124,"today morning",t=>!t.action,initial,{...ctx,now:new Date("2026-12-21T06:30Z")});
+const limits = {
+ 124:"Noon IST boundary only. No approved slot cutoff supplied.",
+ 152:"Mock rejects the pin. No independent city match verified.",
+ 174:"Mock rejects the pin. No independent state match verified.",
+ 178:"Pin collected. No merge with an existing shipment address verified.",
+ 194:"Closed state remains closed. Reopening after automatic closure is unresolved."
+};
 const closeDatabase = process.argv.includes("--db") ? (await import("./edge-postgres.mjs")).registerDatabaseCases(cases) : undefined;
 const report=["# Local edge-plan execution","","Each row preserves the plan number. Unexecuted rows have no pass claim. TMS faults below are simulated; no live customer or model traffic.","","| ID | Result | Scenario | Observation |","|---:|---|---|---|"];
 for(const line of lines){const match=line.match(/^(\d+)\. (.+)/);if(!match)continue;const id=Number(match[1]);let status="NOT RUN",note="No executed fixture in this run.";
@@ -169,7 +198,8 @@ for(const line of lines){const match=line.match(/^(\d+)\. (.+)/);if(!match)conti
  if(id===316)note="Requires a measured 24-hour load run.";
  if(cases.has(id)){try{const [ok,detail]=await cases.get(id)();status=ok?"PASS":"FAIL";note=detail}catch(err){status="ERROR";note=err.message}}
  if(id===327&&status==="FAIL")status="OPEN";
- if(status==="PASS"&&[69,99,161,165,175,229,230,238,220,262,265,267,273,276,311,314,299,300,130,131,73,86,173,233,234,235,4,14,15,17,33,317,162,163,242,243,244,245,60,281,284,286,293,295,315,75,76,82,91,92,94,96,104,193,201,1,13,46,278,128,136,215,237,3,6,7,41,258,259,260,320,48,59,61,63,65,66,71,72,79,85,101,112,119,120,143,153,154,155,156,159,202,214,217,241,246,247,248,249,261,263,264,291,321].includes(id))status="PARTIAL";
+ if(status==="PASS"&&limits[id]){status="PARTIAL";note=limits[id]+" "+note}
+ if(status==="PASS"&&[123,125,137,166,271,310,34,55,236,313,312,98,106,107,108,69,99,161,165,175,229,230,238,220,262,265,267,273,276,311,314,299,300,130,131,73,86,173,233,234,235,4,14,15,17,33,317,162,163,242,243,244,245,60,281,284,286,293,295,315,75,76,82,91,92,94,96,104,193,201,1,13,46,278,128,136,215,237,3,6,7,41,258,259,260,320,48,59,61,63,65,66,71,72,79,85,101,112,119,120,143,153,154,155,156,159,202,214,217,241,246,247,248,249,261,263,264,291,321].includes(id))status="PARTIAL";
  outcomes.set(status,(outcomes.get(status)??0)+1);report.push("| "+[id,status,match[2],note].map(x=>String(x).replaceAll("|","/")).join(" | ")+" |");}
 report.splice(4,0,"Run totals: "+Array.from(outcomes,([status,count])=>count+" "+status).join(", ")+".","");
 await closeDatabase?.(); await app.close();fs.writeFileSync("docs/edge-plan-results.md",report.join("\n")+"\n");console.log(Object.fromEntries(outcomes));

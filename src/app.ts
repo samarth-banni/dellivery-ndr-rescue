@@ -1,3 +1,4 @@
+import { processReminders } from "./agent/reminders.ts";
 import Fastify from "fastify";
 import { timingSafeEqual } from "node:crypto";
 import type { Pool } from "pg";
@@ -16,19 +17,29 @@ export function createApp(pool: Pool, tms: TmsClient | null, options?: {
   opsPassword?: string
 }) {
   const app = Fastify({ logger: false });
-  if (options?.opsPassword) {
-    const expected = Buffer.from("Basic " + Buffer.from("ops:" + options.opsPassword).toString("base64"));
+  if (process.env.VERCEL || options?.opsPassword) {
+    const expected = Buffer.from("Basic " + Buffer.from("ops:" + options?.opsPassword).toString("base64"));
     app.addHook("onRequest", async (request, reply) => {
       const route = request.routeOptions.url ?? "";
-      const operatorRoute = route === "/ops" || route === "/api/conversations" || route === "/api/sync" ||
-        ["/api/ops/", "/api/ndrs", "/api/handoffs"].some(prefix => route.startsWith(prefix));
-      if (!operatorRoute) return;
+      if (["/health", "/api/cron/maintenance", "/api/telegram/webhook"].includes(route)) return;
+      if (!options?.opsPassword) return reply.code(503).send({ error: "Operator authentication unavailable" });
       const supplied = Buffer.from(request.headers.authorization ?? "");
       if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected))
         return reply.header("WWW-Authenticate", 'Basic realm="Dellivery Ops"').code(401).send({ error: "Operator sign-in required" });
     });
   }
   const conversations = new ConversationService(pool, tms ?? undefined);
+  app.get("/api/cron/maintenance", async (request, reply) => {
+    const secret = process.env.CRON_SECRET;
+    if (!secret) return reply.code(503).send({ error: "Scheduler authentication unavailable" });
+    const supplied = Buffer.from(request.headers.authorization ?? "");
+    const expected = Buffer.from("Bearer " + secret);
+    if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected))
+      return reply.code(401).send({ error: "Unauthorized" });
+    await conversations.recoverWrites();
+    await processReminders(pool);
+    return { status: "ok" };
+  });
   registerHandoffRoutes(app, pool);
   registerOpsRoutes(app, pool);
   registerUiRoutes(app);

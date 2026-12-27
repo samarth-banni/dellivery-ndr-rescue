@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "fastify",
+  "git": {
+    "deploymentEnabled": false
+  },
+  "functions": {
+    "src/server.ts": {
+      "includeFiles": "src/ui/**"
+    }
+  }
+}

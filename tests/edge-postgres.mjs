@@ -1,3 +1,4 @@
+import { TmsError } from "../src/tms/client.ts";
 import { randomUUID } from "node:crypto";
 import { createApp } from "../src/app.ts";
 import { saveNdr } from "../src/ingestion.ts";
@@ -8,12 +9,15 @@ import { allowedDate, istDate } from "../src/agent/extract.ts";
 
 export function registerDatabaseCases(cases) {
   process.env.ENABLE_LLM="false";
-  for (const id of [190,205,216,220,262,265,266,267,273,276,311,314,197,198,39,40,167,277,162,163,164,169,242,243,244,245,272,52,54,89,126,128,139,151,181,191,192,199,200,215,217,219,268,269,270,288]) {
+  for (const id of [98,106,107,108,312,280,30,34,37,313,55,236,29,123,168,160,166,271,137,310,125,190,205,216,220,262,265,266,267,273,276,311,314,197,198,39,40,167,277,162,163,164,169,242,243,244,245,272,52,54,89,126,128,139,151,181,191,192,199,200,215,217,219,268,269,270,288]) {
     cases.set(id, async()=>{
-      const key=randomUUID(), ids=[], writes=new Map();
-      const tms={
+      const key=randomUUID(), ids=[], rawIds=[], writes=new Map();
+      const tms={base:"https://fixture.invalid",
         pincode:async()=>({valid:true,serviceable:true}),
         writeVerified:async(awb,kind,payload,key)=>{
+          if(id===30)throw new TmsError(404,"Cancelled");
+          if(id===34||id===55)await new Promise(resolve=>setTimeout(resolve,id===34?5000:100));
+          if([29,123,168].includes(id)&&!retried){retried=true;throw new TmsError(422,"Invalid details");}
           if(id===190||id===265)throw Error("Synthetic provider unavailable");
           writes.set(key,{awb,kind,payload});
           if([139,216,311].includes(id) && !retried){retried=true;throw Error("simulated lost response");}
@@ -21,25 +25,85 @@ export function registerDatabaseCases(cases) {
         },shipment:async()=>({timeline:[],...(id===276?{awb:"different-fixture"}:{}),status:({39:"delivered",40:"rto",167:"out_for_delivery",277:"rto_confirmed"})[id]??"ndr"})
       };
       let retried=false;
-      const service=new ConversationService(pool);
+      let blocked=false;
+      const service=new ConversationService(id!==280?pool:{
+        connect:async()=>{
+          const db=await pool.connect();
+          return {release:()=>db.release(),query:(sql,...args)=>{
+            if(/INSERT INTO action_intents/i.test(sql)){blocked=true;throw Error("offline");}
+            return db.query(sql,...args);
+          }};
+        }
+      });
       const start=async(reason="CUSTOMER_NOT_REACHABLE")=>{
-        const ndr=randomUUID();ids.push(ndr);
+        const ndr=randomUUID();rawIds.push(ndr);
         const result=await service.startFromNdr({ndr_id:ndr,awb:ndr,brand:"edge-fixture",reason_code:reason,
-          courier_remark:"",attempt_no:1,attempted_at:new Date().toISOString(),payment_mode:"COD",
-          cod_amount:100,customer:{phone:"0000000000",preferred_language:id===89?"ta":"en"},
+          courier_remark:id===98?"घर बंद था":"",attempt_no:id===106?2:id===107?3:1,attempted_at:new Date().toISOString(),payment_mode:"COD",
+          cod_amount:id===108?100000:100,customer:{phone:"0000000000",preferred_language:id===89?"ta":"en"},
           address:{city:"Pune",pincode:"411001"}},key,tms,"eval");
+        ids.push((await pool.query("SELECT ndr_id FROM conversations WHERE id=$1",[result.conversation_id])).rows[0].ndr_id);
         return result.conversation_id;
       };
       try {
-        const cid=await start([151,164,167,169].includes(id)?"ADDRESS_ISSUE":id===181?"COD_NOT_READY":undefined);
+        const cid=await start([160,166,168,151,164,167,169].includes(id)?"ADDRESS_ISSUE":id===181?"COD_NOT_READY":undefined);
         const send=text=>service.receive(cid,text,"eval");
         const due=()=>pool.query("UPDATE conversations SET reminder_due_at=now() WHERE id=$1",[cid]);
         const tick=()=>processReminders(pool,cid);
         const messages=async()=> (await pool.query("SELECT role,text FROM messages WHERE conversation_id=$1 ORDER BY id",[cid])).rows;
         const timeline=async()=> (await pool.query("SELECT kind FROM timeline_events WHERE ndr_id=$1 ORDER BY id",[ids[0]])).rows.map(r=>r.kind);
         let ok=false;
-        if([266,267,262].includes(id)){
-          const a=await service.startFromNdr({ndr_id:ids[0],awb:ids[0],brand:"edge-fixture",reason_code:"ADDRESS_ISSUE",courier_remark:"",attempt_no:1,attempted_at:new Date().toISOString(),payment_mode:"COD",cod_amount:100,customer:{phone:"0000000000"},address:{city:"Pune",pincode:"411001"}},key,tms,"eval");
+        if([98,106,107,108].includes(id)){const opening=await messages();return [opening.length>0,'Opening with explicit reason code: '+opening[0]?.text+' / no approved policy assertion'];}else if(id===312){
+          const n=(await messages()).length;
+          const client=await pool.connect();
+          try{
+            await client.query("BEGIN");
+            await client.query("INSERT INTO messages(conversation_id,role,text) VALUES ($1,'agent','rollback')",[cid]);
+          }finally{client.release(true);}
+          ok=(await messages()).length===n;
+        }else if(id===280){
+          const date=[0,1,2,3].map(n=>istDate(new Date(),n)).find(d=>allowedDate(d,new Date()));
+          await send(date+" morning");
+          try{await send("yes");}catch(e){if(e.message!=="offline")throw e;}
+          ok=blocked&&!writes.size;
+        }else if(id===37){
+          await pool.query("UPDATE conversations SET reminder_due_at=$2 WHERE id=$1",[cid,new Date(Date.now()+60000).toISOString()]);
+          const n=(await messages()).length;
+          await tick();
+          ok=(await messages()).length===n;
+          await pool.query("UPDATE conversations SET reminder_due_at=$2 WHERE id=$1",[cid,new Date(Date.now()+19800000-60000).toISOString().replace("Z","+05:30")]);
+          await tick();
+          ok&&=(await messages()).length===n+1;
+        }else if(id===236){
+          for(let i=0;i<20;i++)await send("hello");
+          ok=!writes.size&&(await messages()).filter(m=>m.role==="agent").length<20;
+        }else if(id===310){
+          const batch=await Promise.allSettled(Array.from({length:499},()=>start()));
+          ok=new Set([cid,...batch.map(r=>r.value)].filter(Boolean)).size===500;
+        }else if([30,34,313,55,29,123,168,160,166,271,137,125].includes(id)){
+          const day=[0,1,2,3].map(n=>istDate(new Date(),n)).find(d=>allowedDate(d,new Date()));
+          const address=n=>"House "+n+", Green Street, near Station, pincode 411001";
+          const first=[160,166,168].includes(id)?address(14)+(id===160?" 🏠":""):day+" morning";
+          const next=[166,168].includes(id)?address(22):day+" evening";
+          await send(first);
+          if(id===166)await send(next);
+          await send("yes");
+          const state=async()=> (await pool.query("SELECT context FROM conversations WHERE id=$1",[cid])).rows[0].context.phase;
+          const asked=await state()==="collecting"&&!writes.size;
+          if([29,123,168,125,137].includes(id)){await send(next);await send("yes");}
+          const payload=JSON.stringify([...writes.values()]);
+          ok=writes.size===1&&await state()==="resolved";
+          if([125,137].includes(id)){
+            const active=await pool.query("SELECT payload FROM action_intents WHERE conversation_id=$1 AND kind='reattempt' AND superseded_at IS NULL",[cid]);
+            ok=writes.size===2&&await state()==="resolved"&&payload.includes("morning")&&active.rowCount===1&&active.rows[0].payload.slot==="evening";
+          }
+          if([29,123,168].includes(id))ok&&=retried&&asked&&payload.includes(id===168?"22":"evening");
+          if(id===30)ok=!writes.size&&await state()==="closed";
+          if(id===313||id===55){await send("yes");ok&&=writes.size===1&&(await timeline()).filter(k=>k==="write_confirmed").length===1;}
+          if(id===160)ok&&=!payload.includes("🏠");
+          if(id===166)ok&&=payload.includes("22");
+          if(id===271)ok&&=(await timeline()).includes("write_confirmed");
+        }else if([266,267,262].includes(id)){
+          const a=await service.startFromNdr({ndr_id:rawIds[0],awb:rawIds[0],brand:"edge-fixture",reason_code:"ADDRESS_ISSUE",courier_remark:"",attempt_no:1,attempted_at:new Date().toISOString(),payment_mode:"COD",cod_amount:100,customer:{phone:"0000000000"},address:{city:"Pune",pincode:"411001"}},key,tms,"eval");
           const date=[0,1,2,3].map(n=>istDate(new Date(),n)).find(d=>allowedDate(d,new Date()));
           await send(date+" morning");
           await service.receive(a.conversation_id,id===262?date+" evening":"House 14, Green Street, near Bank, pincode 411001","eval");
@@ -123,7 +187,7 @@ export function registerDatabaseCases(cases) {
       }
     });
   }
-  for (const id of [47,60,281,282,283,284,286,287,292,293,295,302,315]){
+  for (const id of [330,47,60,281,282,283,284,286,287,292,293,295,302,315]){
     cases.set(id,async()=>{
       const brand=randomUUID(), eventIds=[];
       const tms={};
@@ -146,6 +210,7 @@ export function registerDatabaseCases(cases) {
         const checks={
           47:async()=>(await get("")).total===2,
           60:async()=>ids[0]!==ids[1]&&ids.every(x=>/^[0-9a-f]{8}-[0-9a-f]{4}-4/.test(x)),
+          330:async()=>(await get('')).total===2,
           281:async()=>(await get("")).total===2,
           282:async()=>{const r=await get("&reason=ADDRESS_ISSUE");return r.total===1&&r.data[0].id===ids[0];},
           283:async()=>{const r=await get("&language=en");return r.total===1&&r.data[0].id===ids[1];},
@@ -186,8 +251,8 @@ export function registerDatabaseCases(cases) {
             SELECT ndr_id,'poll',ndr_id,CASE WHEN ndr_id='1' THEN 'resolved' ELSE 'collecting' END,'en','{}',
             CASE WHEN ndr_id='1' THEN now() ELSE NULL END FROM ndr_events`);
           if(id!==300){
-            await db.query(`INSERT INTO action_intents(id,ndr_id,conversation_id,kind,payload,idempotency_key,status)
-              SELECT gen_random_uuid(),ndr_id,id,'reattempt','{}',ndr_id,'confirmed' FROM conversations WHERE ndr_id IN ('1','2')`);
+            await db.query(`INSERT INTO action_intents(id,ndr_id,conversation_id,kind,payload,idempotency_key,status,scope)
+              SELECT gen_random_uuid(),ndr_id,id,'reattempt','{}',ndr_id,'confirmed','poll:'||coalesce(contact_ref,'') FROM conversations WHERE ndr_id IN ('1','2')`);
             await db.query("INSERT INTO shipment_observations(ndr_id,status,delivered) VALUES ('1','delivered',true)");
           }
         }

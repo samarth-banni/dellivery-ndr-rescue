@@ -1,0 +1,30 @@
+name: Pilot reminders and write recovery
+
+on:
+  schedule:
+    - cron: '3-58/5 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pilot-maintenance
+  cancel-in-progress: false
+
+jobs:
+  maintenance:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Run sandbox maintenance
+        env:
+          PILOT_URL: ${{ vars.PILOT_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          : "${PILOT_URL:?Set PILOT_URL}" "${CRON_SECRET:?Set CRON_SECRET}"
+          headers=(-H "Authorization: Bearer $CRON_SECRET")
+          if [[ -n "$BYPASS" ]]; then headers+=(-H "x-vercel-protection-bypass: $BYPASS"); fi
+          curl --silent --show-error --fail --proto '=https' --max-time 60 --retry 2 \
+            "${headers[@]}" "${PILOT_URL%/}/api/cron/maintenance" | jq -e '.status == "ok"'

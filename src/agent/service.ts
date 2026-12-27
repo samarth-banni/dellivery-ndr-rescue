@@ -1,3 +1,4 @@
+import { isOptOut } from "./extract.ts";
 import { createHmac } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { saveNdr } from "../ingestion.ts";
@@ -21,7 +22,7 @@ async function message(db: PoolClient, id: string, role: "customer" | "agent", t
 }
 async function persistState(db: PoolClient, id: string, state: AgentState) {
   await db.query(`UPDATE conversations SET state=$2, language=$3, context=$4,
-    resolved_at=CASE WHEN $2 IN ('resolved','closed','opted_out') THEN coalesce(resolved_at,now()) ELSE resolved_at END
+    resolved_at=CASE WHEN $2 IN ('resolved','closed','opted_out') THEN coalesce(resolved_at,now()) ELSE NULL END
     WHERE id=$1`, [id, state.phase, state.language, state]);
 }
 
@@ -78,10 +79,16 @@ export class ConversationService {
       const existing = await this.pool.query("SELECT id FROM conversations WHERE ndr_id=$1 AND origin='poll'", [ndr.ndr_id]);
       if (existing.rowCount) return { conversation_id: existing.rows[0].id as string, messages: [] };
     }
-    if (origin === "eval") await saveNdr(this.pool, ndr, "eval");
+    // Evaluators can reuse external NDR IDs and AWBs across independent TMS accounts.
+    const namespace = origin === "eval" ? new URL(tms.base).origin : "";
+    if (origin === "eval") {
+      const localId = createHmac("sha256", key).update(JSON.stringify([namespace, ndr.ndr_id])).digest("hex");
+      ndr = { ...ndr, ndr_id: "eval:" + localId };
+      await saveNdr(this.pool, ndr, "eval");
+    }
     // The phone never enters the event table or logs. Scope suppression to this tenant.
     const identity = ndr.customer.phone?.replace(/\D/g, "") || ndr.awb;
-    const contact = createHmac("sha256", key).update(identity).digest("hex");
+    const contact = createHmac("sha256", key).update(namespace ? JSON.stringify([namespace, identity]) : identity).digest("hex");
     const initial = startAgent(ndr.reason_code, ndr.customer.preferred_language);
     initial.state.language = policyLanguage(initial.state.language, this.policies.get(ndr.brand));
     const db = await this.pool.connect();
@@ -136,8 +143,12 @@ export class ConversationService {
       const suppressed = await db.query("SELECT 1 FROM opt_outs WHERE contact_ref=$1", [row.contact_ref]);
       if (suppressed.rowCount || state.phase === "opted_out") return { messages: [] };
       await db.query("UPDATE conversations SET reminder_due_at=NULL WHERE id=$1", [id]);
+      const repeated = !isOptOut(text) && (await db.query(
+        `SELECT 1 FROM messages WHERE conversation_id=$1 AND role='customer' AND text=$2
+          AND created_at > now() - interval '1 minute' LIMIT 1 OFFSET 4`, [id, text])).rowCount;
       await message(db, id, "customer", text);
       await timeline(db, row.ndr_id, "customer_message", { conversation_id: id });
+      if (repeated) return { messages: [] };
       const result = await advanceAgent(state, text, {
         reason: row.reason_code, city: row.city, policy: this.policies.get(row.brand),
         now: new Date(), classify: this.classify, verifyLanguage: this.verifyLanguage,
@@ -193,7 +204,7 @@ export class ConversationService {
           next = { ...next, phase: "write_pending" };
           reply = say(next.language, "failed");
         } else {
-          const finished = finishAction(next, action, sent?.status === "confirmed");
+          const finished = finishAction(next, action, sent?.status === "confirmed", sent?.rejection);
           next = finished.state;
           reply = finished.text;
         }

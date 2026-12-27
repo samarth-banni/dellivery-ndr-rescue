@@ -6,7 +6,7 @@ export function isOptOut(text: string) {
     /(?:stop (?:messaging|contacting|texting|sending (?:me )?messages)|unsubscribe|do not (?:message|contact)|don['’]t (?:message|contact)|stop bhejna|message (?:mat|nahi) (?:bhejo|karna)|bhejna band karo|मैसेज (?:मत|नहीं)|संदेश (?:मत|बंद)|संपर्क मत|செய்தி அனுப்ப வேண்டாம்|செய்திகளை நிறுத்த)/iu.test(t);
 }
 export function isAbuse(t: string) {
-  return /\b(idiot[s]?|useless|go to hell|stupid|moron|pagal|bekaar|dimaag mat khao)\b|बेकार|तुम लोग.*(?:परेशान|बेकार)|பயனற்ற|தொல்லை செய்யாதீர்கள்/iu.test(t);
+  return /\b(fuck(?: you| off)|send nudes|idiot[s]?|useless|go to hell|stupid|moron|pagal|bekaar|dimaag mat khao)\b|बेकार|तुम लोग.*(?:परेशान|बेकार)|பயனற்ற|தொல்லை செய்யாதீர்கள்/iu.test(t);
 }
 export function asksPromise(t: string) {
   return /\b(discount|refund(?:able)?|free delivery|chhoot|chut)\b|छूट|रिफंड|मुफ़्त|தள்ளுபடி|பணத்தை திருப்பி/iu.test(t);
@@ -128,7 +128,7 @@ export function extractAddress(text: string) {
     else if (pins.length) line = line.replace(/,?\s*\d{5,6}.*$/u, "").trim();
   }
   if (/\d/u.test(line) && /(?:flat|house|plot|[a-z]-\d|घर|फ्लैट|मकान|வீட்டு|வீடு|\b[\w]-\d)/iu.test(line)) {
-    result.line1 = line.replace(/[,\s]+$/u, "");
+    result.line1 = line.replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, "").trim().replace(/[,\s]+$/u, "");
   }
   return result;
 }

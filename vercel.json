@@ -3,10 +3,5 @@
   "framework": "fastify",
   "git": {
     "deploymentEnabled": false
-  },
-  "functions": {
-    "src/server.ts": {
-      "includeFiles": "src/ui/**"
-    }
   }
 }
